@@ -6,3 +6,18 @@ out = "out"
 libs = ["lib"]
 cache_path = "cache"
 broadcast = "broadcast"
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+# The fork tests read the chain's infrastructure addresses from the one
+# file in the repo that holds them, instead of keeping a second copy.
+fs_permissions = [{ access = "read", path = "../packages/sdk/src/chain.ts" }]
+
+[rpc_endpoints]
+robinhood = "https://rpc.mainnet.chain.robinhood.com"
