@@ -11,7 +11,9 @@ contracts or application logic exist yet.
 contracts/      Foundry project (src, test, script, lib for submodules)
 packages/sdk/   @kizui/sdk, a plain TypeScript library built on viem
 apps/web/       @kizui/web, Next.js App Router app deployed with OpenNext
-scripts/        Node scripts
+apps/snapshotter/  @kizui/snapshotter, a cron Worker that stores a snapshot every five minutes
+migrations/     PostgreSQL migrations, applied in order
+scripts/        Node scripts and database check queries
 docs/           Documentation
 ```
 
@@ -48,4 +50,46 @@ cd contracts
 forge build
 ```
 
-Local secrets go in `apps/web/.dev.vars`, which is gitignored.
+## Database
+
+Postgres keeps the history of every snapshot. Apply the migrations with
+`DATABASE_URL` set in the shell:
+
+```sh
+export DATABASE_URL='postgresql://...'        # PowerShell: $env:DATABASE_URL = 'postgresql://...'
+npm run migrate
+```
+
+Each file in `migrations/` runs once, in its own transaction. Running the
+command again applies nothing.
+
+Then fill the `pools` table once. The first run searches the whole chain and
+takes about ten minutes on the public RPC; after that the snapshot worker keeps
+it current by itself:
+
+```sh
+npm run discover
+```
+
+The app reaches Postgres through the Hyperdrive binding `DB`. Local development
+needs the connection string in this variable:
+
+```sh
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB='postgresql://...'
+```
+
+Set it in the shell, not in `.dev.vars`: Cloudflare reads it from the
+environment to keep connection strings out of source control. The URL must
+contain a password, even for a local database that ignores it.
+
+`scripts/check-db.sql` holds consistency queries to paste into the Neon SQL
+editor.
+
+## Secrets
+
+Local secrets go in `apps/web/.dev.vars` and `apps/snapshotter/.dev.vars`,
+which are gitignored:
+
+```
+RPC_URLS   optional, comma-separated RPC URLs tried in order
+```

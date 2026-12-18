@@ -1,0 +1,17 @@
+{
+  "name": "@kizui/snapshotter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@kizui/sdk": "0.0.0",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

@@ -1,0 +1,9 @@
+# Static files only. Pages and API routes set theirs in next.config.ts and src/api.ts.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/logo*
+  Cache-Control: public, max-age=86400
+/favicon*
+  Cache-Control: public, max-age=86400

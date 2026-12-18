@@ -8,6 +8,8 @@
   "scripts": {
     "typecheck": "tsc --build --force",
     "lint": "npm run lint --workspace @kizui/web",
+    "migrate": "node scripts/migrate.mjs",
+    "discover": "node scripts/discover.mjs",
     "dev": "npm run dev --workspace @kizui/web",
     "build": "npm run build --workspace @kizui/web",
     "preview": "npm run preview --workspace @kizui/web",

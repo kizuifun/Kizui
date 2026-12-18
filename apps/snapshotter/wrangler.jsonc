@@ -1,0 +1,20 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "kizui-snapshotter",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "hyperdrive": [
+    {
+      "binding": "DB",
+      // Phase 11 fills the real Hyperdrive id, the same one as apps/web.
+      "id": "<hyperdrive-id>"
+    }
+  ]
+  // Secret, the same as apps/web: RPC_URLS, if used.
+}

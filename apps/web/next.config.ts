@@ -1,4 +1,10 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
+
+const NO_STORE = "private, no-cache, no-store, must-revalidate";
+const ONE_DAY = "public, max-age=86400";
+const FOREVER = "public, max-age=31536000, immutable";
 
 const nextConfig: NextConfig = {
   // Stop next dev from writing an AGENTS.md into the app.
@@ -6,6 +12,20 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
+  // On Cloudflare, files in public/ and /_next/static are served before the
+  // Worker runs and take their headers from public/_headers. Keep the two in step.
+  async headers() {
+    const cache = (source: string, value: string) => ({ source, headers: [{ key: "Cache-Control", value }] });
+    return [
+      cache("/((?!_next/static/|fonts/|logo|favicon).*)", NO_STORE),
+      cache("/fonts/:path*", FOREVER),
+      cache("/(logo.*|favicon.*)", ONE_DAY),
+    ];
+  },
 };
 
-export default nextConfig;
+export default async function config(phase: string): Promise<NextConfig> {
+  // Gives next dev the bindings in wrangler.jsonc. A build has no use for them.
+  if (phase === PHASE_DEVELOPMENT_SERVER) await initOpenNextCloudflareForDev();
+  return nextConfig;
+}
