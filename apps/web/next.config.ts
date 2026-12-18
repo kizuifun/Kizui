@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
+  // For next dev. On Cloudflare worker.ts answers this address, with status 500.
+  rewrites: async () => ({ beforeFiles: [{ source: "/500", destination: "/server-error" }], afterFiles: [], fallback: [] }),
   // On Cloudflare, files in public/ and /_next/static are served before the
   // Worker runs and take their headers from public/_headers. Keep the two in step.
   async headers() {

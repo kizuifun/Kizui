@@ -1,5 +1,5 @@
 import type { Verdict } from "@kizui/sdk";
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import type { NumWidth } from "./motion.tsx";
 import { VERDICTS } from "./verdict.ts";
 
@@ -39,6 +39,46 @@ export function Field({ label, hint, error, figures = false, ...input }: FieldPr
   );
 }
 
+export function Select({ label, children, ...select }: Omit<SelectHTMLAttributes<HTMLSelectElement>, "id" | "className"> & { label: string }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select {...select} id={id}>
+        {children}
+      </select>
+    </div>
+  );
+}
+
+/** One of a few options, all in view. */
+export function Choice<V extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: ReadonlyArray<readonly [value: V, text: string]>;
+  value: V;
+  onChange: (value: V) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="choice">
+      <legend>{label}</legend>
+      <div className="options">
+        {options.map(([v, text]) => (
+          <label key={v}>
+            <input type="radio" name={name} checked={v === value} onChange={() => onChange(v)} />
+            <span className="btn">{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function DataRows({ rows }: { rows: ReadonlyArray<readonly [label: string, value: ReactNode]> }) {
   return (
     <dl className="rows">
@@ -57,6 +97,9 @@ export interface Column<Row> {
   readonly cell: (row: Row) => ReactNode;
   /** Right-aligned tabular figures, in a cell this many characters wide. Choose the longest text it will ever hold. */
   readonly numeric?: NumWidth;
+  /** Makes the heading a button that sorts by this column. */
+  readonly onSort?: () => void;
+  readonly sorted?: "ascending" | "descending" | undefined;
 }
 
 /**
@@ -82,8 +125,14 @@ export function Table<Row>({
       <thead role="rowgroup">
         <tr role="row">
           {columns.map((c) => (
-            <th key={c.head} role="columnheader" scope="col" className={align(c)}>
-              {c.head}
+            <th key={c.head} role="columnheader" scope="col" className={align(c)} aria-sort={c.sorted}>
+              {c.onSort ? (
+                <button type="button" className="sort" onClick={c.onSort}>
+                  {c.head}
+                </button>
+              ) : (
+                c.head
+              )}
             </th>
           ))}
         </tr>

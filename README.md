@@ -97,6 +97,17 @@ curl -sS -X POST localhost:3000/api/mcp -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+## Pages
+
+`/`, `/desk`, `/dislocations`, `/history/[symbol]`, `/mcp`, `/docs` and
+`/security`. Every figure on them comes from the API above; no page computes a
+price. `/styleguide` shows the components they are built from.
+
+Two values are set by hand when they exist: `robinhoodChain.kizuiRouter` in
+`packages/sdk/src/chain.ts`, once the router is deployed, and `REPO_URL` in
+`apps/web/src/ui/site.ts`, once the source is public. Until then the site says
+that they are missing.
+
 ## Secrets
 
 Local secrets go in `apps/web/.dev.vars` and `apps/snapshotter/.dev.vars`,

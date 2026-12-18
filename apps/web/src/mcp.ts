@@ -64,7 +64,7 @@ const TOOLS: readonly Tool[] = [
       "roundTripUsd is what is left after buying and selling straight back on chain. " +
       "verdict is PROFITABLE only when the net price is below Wall Street and the round trip ends above zero, MARGINAL when only the first holds, " +
       "NOT_PROFITABLE when the net price is not below Wall Street, and UNPRICED when there is no usable Wall Street price. " +
-      "Sorted best discount first. unquoted lists stocks that no executable pool could fill at this size. " +
+      "Sorted best discount first. medianSwapGasUsd is the gas of one swap, the middle value over all stocks listed. unquoted lists stocks that no executable pool could fill at this size. " +
       `${UNITS} ${AGE}`,
     inputSchema: (tickers) => ({
       properties: {
@@ -97,7 +97,7 @@ const TOOLS: readonly Tool[] = [
     description:
       "Every live pool for one Robinhood Chain stock at one exact size, ranked by net execution price, best first. " +
       "Net means after the pool fee, the price impact of this size and gas. Use it to pick where to trade, or to see what a size costs. " +
-      "Each pool has its fee tier, quoted output, gas, minAmountOut for the slippage given, and routerCall: the KizuiRouter function and its " +
+      "Each pool has its fee tier, quoted output, priceImpactBps (already inside every figure), gas, minAmountOut for the slippage given, and routerCall: the KizuiRouter function and its " +
       "arguments in order, in raw units, for exactly what was quoted. routerCall is null for a pool the router cannot execute, which is listed for comparison only. " +
       "netSpreadBps is against Wall Street: for a buy negative is good, for a sell positive is good. " +
       "Nothing is signed or sent, and the quote is only good until deadline. " +

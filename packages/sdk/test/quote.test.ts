@@ -11,6 +11,7 @@ import {
   routerCall,
   type BuyEvaluationInput,
 } from "../src/quote.js";
+import { spotOutRaw } from "../src/normalize.js";
 import type { KizuiClient } from "../src/client.js";
 import type { DiscoveryResult, Provenance } from "../src/types.js";
 import { E18, POOL_A, scenario, spot, STOCK, USD, WALL_ST_100 } from "./fixtures.js";
@@ -40,6 +41,15 @@ describe("netSpreadBps", () => {
     expect(q.best.netPricePerShareE18).toBe(100n * E18);
     expect(q.best.netSpreadBps).toBe(0n);
     expect(q.verdict).toBe("NOT_PROFITABLE");
+  });
+
+  it("rounds against the buyer: a cost up, a discount toward zero", () => {
+    const input: BuyEvaluationInput = { ...scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) }), gasPriceWei: 0n };
+    const spreadFor = (out: bigint) => 
+      evaluateBuy({ ...input, buys: [{ ...input.buys[0]!, amountOutRaw: out }], sells: [{ ...input.sells[0]!, amountInRaw: out }] }).best.netSpreadBps;
+    // 25 shares is parity: 0.4 bps dearer, then 1.6 bps cheaper.
+    expect(spreadFor(25n * E18 - 10n ** 15n)).toBe(1n);
+    expect(spreadFor(25n * E18 + 4n * 10n ** 15n)).toBe(-1n);
   });
 });
 
@@ -209,5 +219,27 @@ describe("provenance", () => {
       "quoteSell",
       "routerCall",
     ]);
+  });
+});
+
+describe("price impact", () => {
+  const Q96 = 2n ** 96n;
+
+  it("values an input at spot after the fee, in both directions", () => {
+    // sqrtPrice of 2 means 4 raw token1 per raw token0.
+    expect(spotOutRaw(1_000_000n, 3000, 2n * Q96, true)).toBe(3_988_000n);
+    expect(spotOutRaw(4_000_000n, 3000, 2n * Q96, false)).toBe(997_000n);
+  });
+
+  it("is what the quote lost against spot, rounded up, and never below zero", () => {
+    const input = scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) });
+    const out = input.buys[0]!.amountOutRaw!;
+    const impact = (spotOut: bigint | null) =>
+      evaluateBuy({ ...input, buys: [{ ...input.buys[0]!, spotOutRaw: spotOut }] }).best.priceImpactBps;
+    expect(impact(out)).toBe(0n);
+    expect(impact(out + 1n)).toBe(1n);
+    expect(impact(out * 2n)).toBe(5_000n);
+    expect(impact(out - 1n)).toBe(0n);
+    expect(impact(null)).toBeNull();
   });
 });

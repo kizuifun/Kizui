@@ -84,7 +84,7 @@ export const robinhoodViemChain: Chain = defineChain({
   name: "Robinhood Chain",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: [robinhoodChain.rpcUrl] } },
-  blockExplorers: { default: { name: "Blockscout", url: "https://robinhoodchain.blockscout.com" } },
+  blockExplorers: { default: { name: "Blockscout", url: robinhoodChain.explorerUrl } },
 });
 
 const DEFAULT_TIMEOUT_MS = 4000;

@@ -54,7 +54,7 @@ export function RequestDemo() {
   if (error !== null) {
     return (
       <Failed caption="Live request" title="Chain status did not load" onRetry={retry}>
-        {error}
+        {error.message}
       </Failed>
     );
   }

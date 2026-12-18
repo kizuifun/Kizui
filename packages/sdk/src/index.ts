@@ -36,6 +36,7 @@ export {
   poolPriceE18,
   readUiMultiplier,
   sellAmountRaw,
+  spotOutRaw,
   tokensToSharesE18,
 } from "./normalize.js";
 export type { BlockReading } from "./normalize.js";

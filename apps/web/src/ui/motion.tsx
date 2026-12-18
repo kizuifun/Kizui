@@ -37,16 +37,20 @@ export function Reveal({ children, className = "" }: { children: ReactNode; clas
   );
 }
 
-/** A headline that arrives word by word. A word with a digit in it is simply there: numbers never animate in. */
+/** Words that arrive one by one. A word with a digit in it is simply there: numbers never animate in. */
+export function Words({ text }: { text: string }) {
+  return text.split(/\s+/).map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      <span className={/\d/.test(word) ? undefined : "word"}>{word}</span>
+    </Fragment>
+  ));
+}
+
 export function Kinetic({ text, as: Tag = "h1" }: { text: string; as?: "h1" | "h2" }) {
   return (
     <Tag>
-      {text.split(/\s+/).map((word, i) => (
-        <Fragment key={i}>
-          {i > 0 && " "}
-          <span className={/\d/.test(word) ? undefined : "word"}>{word}</span>
-        </Fragment>
-      ))}
+      <Words text={text} />
     </Tag>
   );
 }

@@ -25,7 +25,9 @@ const keepStocks = remember<DiscoveryResult>(30_000);
 type Fetched = { readonly asked: ReadonlySet<string>; readonly quotes: Map<string, EquityQuote> };
 const keepPrices = remember<Fetched>(60_000);
 const keepProbe = remember<Fetched>(60_000);
-const keepSpreads = remember<{ quotes: BuyQuotes; wallStreet: WallStreet }>(15_000);
+/** `poolsScanned` counts every pool of an ERC-8056 token that was read, including those too thin to trade. */
+type Spreads = BuyQuotes & { readonly poolsScanned: number };
+const keepSpreads = remember<{ quotes: Spreads; wallStreet: WallStreet }>(15_000);
 
 /** The stocks that can be traded now, from the stored universe and live pool state. */
 export function liveStocks({ sql, client }: ApiContext): Promise<DiscoveryResult> {
@@ -75,7 +77,7 @@ export async function equitySession(ctx: ApiContext): Promise<WallStreet> {
 }
 
 /** Net figures for every tradable stock at one size, or only for `symbols`, in upper case. */
-export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: readonly string[] | null): Promise<BuyQuotes> {
+export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: readonly string[] | null): Promise<Spreads> {
   const load = async () => {
     const discovery = await liveStocks(ctx);
     const known = new Map(discovery.stocks.map((s) => [s.symbol.toUpperCase(), s.symbol]));
@@ -83,7 +85,8 @@ export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: r
     if (unknown !== undefined) throw new ApiError("UNKNOWN_SYMBOL", `${unknown.slice(0, 40)} is not a tradable stock`);
     const wallStreet = await wallStreetFor(ctx, discovery.stocks);
     const wanted = symbols && new Set(symbols.map((s) => known.get(s)!));
-    return { wallStreet, quotes: await quoteUniverse(ctx.client, discovery, wallStreet, usdSizeE6, wanted) };
+    const quotes = await quoteUniverse(ctx.client, discovery, wallStreet, usdSizeE6, wanted);
+    return { wallStreet, quotes: { ...quotes, poolsScanned: discovery.pools.length } };
   };
   const { quotes, wallStreet } = await keepSpreads(load, JSON.stringify([String(usdSizeE6), symbols && [...new Set(symbols)].sort()]));
   setEquityMeta(ctx, wallStreet);

@@ -7,7 +7,7 @@ import { FailedDemo, LatticeDemo, NumberDemo, RequestDemo, type SampleFrame } fr
 import "./styleguide.css";
 
 export const metadata: Metadata = {
-  title: "Kizui styleguide",
+  title: "Styleguide",
   robots: { index: false, follow: false },
 };
 

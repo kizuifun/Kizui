@@ -35,10 +35,12 @@
   --ease: cubic-bezier(.2, .7, .2, 1);
   --quick: 160ms;
   --grow: 240ms;
+  --slide: 700ms;
+  --tape: 900ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --quick: 140ms; --grow: 140ms; }
+  :root { --quick: 140ms; --grow: 140ms; --slide: 140ms; --tape: 140ms; }
 }
 
 /* Self-hosted, latin only. These files are cached forever: give a changed file a new name. */

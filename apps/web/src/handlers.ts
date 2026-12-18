@@ -48,10 +48,15 @@ function bySpread(a: { netSpreadBps: bigint | null }, b: { netSpreadBps: bigint 
 
 /** Net figures for every tradable stock, or only for `symbols`. */
 export async function spreads(ctx: ApiContext, input: { usdSizeE6: bigint; symbols: readonly string[] | null }) {
-  const { quotes, failures } = await liveSpreads(ctx, input.usdSizeE6, input.symbols && input.symbols.map(readSymbol));
+  const { quotes, failures, poolsScanned } = await liveSpreads(ctx, input.usdSizeE6, input.symbols && input.symbols.map(readSymbol));
   const sorted = [...quotes].sort((a, b) => bySpread(a.best, b.best));
+  const gas = quotes.flatMap((q) => q.best.gasUsdE6 ?? []).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return {
     usdSize: decimal(input.usdSizeE6, 6),
+    stocksTracked: quotes.length + failures.length,
+    poolsScanned,
+    // The gas of one swap through a stock's best pool: the middle one of them all, not an average.
+    medianSwapGasUsd: decimal(gas[(gas.length - 1) >> 1] ?? null, 6),
     profitableCount: quotes.filter((q) => q.verdict === "PROFITABLE").length,
     stocks: sorted.map((q) => ({
       symbol: q.stock.symbol,
@@ -114,6 +119,8 @@ export async function routeQuote(
       minAmountOut: quoted ? decimal(minAmountOut(p, slippageBps).minAmountOutRaw, outDecimals) : null,
       gasUnits: p.gasUnits?.toString() ?? null,
       gasUsd: decimal(p.gasUsdE6, 6),
+      // Already inside quotedOutput and every net figure.
+      priceImpactBps: p.priceImpactBps?.toString() ?? null,
       failure: p.failure,
       // Arguments in ABI order and raw units, ready to encode. null when KizuiRouter cannot execute the pool.
       routerCall: call && {

@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { falloff, FAMILIES, GAP, lineRange, lineSpan, type Box } from "../src/ui/geometry.ts";
+import type { History } from "../src/ui/data.ts";
+import { amount, bps, feeTier, gasUsd, usd } from "../src/ui/figures.ts";
+import { pointsOf, scaleOf, unbroken } from "../src/ui/line.ts";
+import { fibonacciSphere, project, radiusFor } from "../src/ui/sphere.ts";
 import { VERDICTS } from "../src/ui/verdict.ts";
 
 describe("verdicts", () => {
@@ -48,5 +52,63 @@ describe("lattice", () => {
 
   it("falls off from one to nothing", () => {
     expect([falloff(0, 160), falloff(80, 160), falloff(160, 160), falloff(500, 160)]).toEqual([1, 0.5, 0, 0]);
+  });
+});
+
+describe("ring", () => {
+  it("places every stock on the unit sphere, facing outwards", () => {
+    for (const n of [1, 2, 71]) {
+      const places = fibonacciSphere(n);
+      expect(places).toHaveLength(n);
+      for (const p of places) {
+        expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(1, 10);
+        // Turning by -lon and then by the latitude brings the card to face the viewer.
+        const front = project(p, 100, -p.lon, 0);
+        expect(front.x).toBeCloseTo(0, 8);
+        expect(front.z).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it("takes its radius from the shorter axis, within limits", () => {
+    expect(radiusFor(1440, 900)).toBeCloseTo(414);
+    expect(radiusFor(390, 844)).toBeCloseTo(202.8);
+    expect(radiusFor(320, 568)).toBeCloseTo(153.6);
+    expect(radiusFor(200, 200)).toBe(108);
+    expect(radiusFor(4000, 4000)).toBe(480);
+  });
+});
+
+describe("figures", () => {
+  it("cuts instead of rounding up, and never shrinks a loss", () => {
+    expect(usd("150.999999999999999999")).toBe("$150.99");
+    expect(usd("-4.311", 2, true)).toBe("-$4.32");
+    expect(usd("-4.31", 2, true)).toBe("-$4.31");
+    expect(usd("4.319", 2, true)).toBe("+$4.31");
+    expect(gasUsd("0.006632")).toBe("$0.006632");
+    expect([usd(null), bps(null), amount(null)]).toEqual([null, null, null]);
+  });
+
+  it("prints spreads and fee tiers", () => {
+    expect([bps("-60"), bps("27550"), bps("0"), bps("4", false)]).toEqual(["-60 bps", "+27,550 bps", "0 bps", "4 bps"]);
+    expect([feeTier(100), feeTier(500), feeTier(10000)]).toEqual(["0.01%", "0.05%", "1%"]);
+  });
+});
+
+describe("history line", () => {
+  const reading = (minute: number, netSpreadBps: string | null) =>
+    ({ takenAt: new Date(Date.UTC(2026, 0, 5, 15, minute)).toISOString(), netSpreadBps }) as History["readings"][number];
+
+  it("breaks where a snapshot is missing and where a spread was not read", () => {
+    const runs = unbroken(pointsOf({ hourly: [], readings: [reading(0, "5"), reading(5, "-3"), reading(10, null), reading(15, "1"), reading(30, "2")] }));
+    expect(runs.map((r) => r.map((p) => p.bps))).toEqual([[5, -3], [1], [2]]);
+  });
+
+  it("always has zero inside the plot", () => {
+    for (const values of [["5", "9"], ["-5", "-9"], ["0", "0"]]) {
+      const { y } = scaleOf(pointsOf({ hourly: [], readings: values.map((v, i) => reading(i * 5, v)) }));
+      expect(y(0)).toBeGreaterThan(0);
+      expect(y(0)).toBeLessThan(100);
+    }
   });
 });

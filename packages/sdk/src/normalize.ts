@@ -1,6 +1,7 @@
 import type { Address } from "viem";
 import { erc8056Abi } from "./abis.js";
 import type { KizuiClient } from "./client.js";
+import type { FeeTier } from "./types.js";
 
 /** 1.0 in 18-decimal fixed point. */
 export const E18 = 10n ** 18n;
@@ -67,6 +68,20 @@ export function poolPriceE18(args: {
   return baseIsToken0
     ? (ratio * baseScale * E18) / (Q192 * quoteScale)
     : (Q192 * baseScale * E18) / (ratio * quoteScale);
+}
+
+/** Uniswap V3 fees are in hundredths of a basis point. */
+const FEE_UNITS = 1_000_000n;
+
+/**
+ * Output of a swap at the pool's spot price, after the pool fee and with no
+ * price impact. Rounds down.
+ */
+export function spotOutRaw(amountInRaw: bigint, fee: FeeTier, sqrtPriceX96: bigint, inIsToken0: boolean): bigint {
+  if (sqrtPriceX96 <= 0n) throw new RangeError("spotOutRaw: pool is not initialized");
+  const afterFee = amountInRaw * (FEE_UNITS - BigInt(fee));
+  const ratio = sqrtPriceX96 * sqrtPriceX96;
+  return inIsToken0 ? (afterFee * ratio) / (FEE_UNITS * Q192) : (afterFee * Q192) / (FEE_UNITS * ratio);
 }
 
 /** A value read on chain, with the block it was read at and who answered. */

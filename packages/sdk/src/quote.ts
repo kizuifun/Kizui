@@ -2,7 +2,7 @@ import { getAddress, type Address } from "viem";
 import { erc8056Abi, quoterV2Abi, uniswapV3PoolAbi } from "./abis.js";
 import { robinhoodChain } from "./chain.js";
 import { multicallChunks, type KizuiClient } from "./client.js";
-import { E18, poolPriceE18, sellAmountRaw, tokensToSharesE18 } from "./normalize.js";
+import { E18, poolPriceE18, sellAmountRaw, spotOutRaw, tokensToSharesE18 } from "./normalize.js";
 import type {
   DiscoveredStock,
   DiscoveryResult,
@@ -11,6 +11,7 @@ import type {
   Provenance,
   QuoteAsset,
   TokenMeta,
+  UsdgWethPool,
   Verdict,
   WallStQuote,
 } from "./types.js";
@@ -80,6 +81,8 @@ export interface LegQuoteInput {
   readonly amountOutRaw: bigint | null;
   /** Gas units QuoterV2 reported for the swap(s); null when the quote failed. */
   readonly gasUnits: bigint | null;
+  /** What the same input would return at the spot price, after pool fees: the output with no price impact. */
+  readonly spotOutRaw?: bigint | null;
   readonly failure?: string | undefined;
 }
 
@@ -110,6 +113,8 @@ export interface PoolBuyQuote {
   readonly sharesOutE18: bigint | null;
   readonly gasUnits: bigint | null;
   readonly gasUsdE6: bigint | null;
+  /** How far this size moves the price against the trade. Already inside every net figure. null when not read. */
+  readonly priceImpactBps: bigint | null;
   /** (usdSize + gas) per Wall Street share, 1e18. */
   readonly netPricePerShareE18: bigint | null;
   /** Net price against Wall Street. Negative is a real discount. */
@@ -180,6 +185,13 @@ function usdToUsdgRaw(usdE6: bigint, usdgDecimals: number): bigint {
   return (usdE6 * 10n ** BigInt(usdgDecimals)) / E6;
 }
 
+/** What was lost against the spot output, rounded up. */
+function priceImpactBps(leg: LegQuoteInput): bigint | null {
+  const spot = leg.spotOutRaw ?? null;
+  if (spot === null || spot <= 0n || leg.amountOutRaw === null) return null;
+  return leg.amountOutRaw >= spot ? 0n : ceilDiv((spot - leg.amountOutRaw) * BPS, spot);
+}
+
 interface RankedBuy {
   readonly leg: LegQuoteInput;
   readonly gasUsdE6: bigint | null;
@@ -246,8 +258,9 @@ export function evaluateBuy(input: BuyEvaluationInput): StockBuyQuote {
       sharesOutE18 !== null && sharesOutE18 > 0n && r.gasUsdE6 !== null
         ? ceilDiv((input.usdSizeE6 + r.gasUsdE6) * E12 * E18, sharesOutE18)
         : null;
+    // Rounded up, so a price just above Wall Street is never shown as level with it.
     const netSpreadBps =
-      netPricePerShareE18 !== null && wallPrice !== null ? ((netPricePerShareE18 - wallPrice) * BPS) / wallPrice : null;
+      netPricePerShareE18 !== null && wallPrice !== null ? ceilDiv((netPricePerShareE18 - wallPrice) * BPS, wallPrice) : null;
     return {
       pool: r.leg.pool,
       quoteAsset: r.leg.quoteAsset,
@@ -258,6 +271,7 @@ export function evaluateBuy(input: BuyEvaluationInput): StockBuyQuote {
       sharesOutE18,
       gasUnits: r.leg.gasUnits,
       gasUsdE6: r.gasUsdE6,
+      priceImpactBps: priceImpactBps(r.leg),
       netPricePerShareE18,
       netSpreadBps,
       failure: r.leg.failure ?? (r.leg.amountOutRaw === null ? "quote failed" : null),
@@ -356,6 +370,8 @@ export interface PoolSellQuote {
   readonly amountOutRaw: bigint | null;
   readonly gasUnits: bigint | null;
   readonly gasUsdE6: bigint | null;
+  /** How far this size moves the price against the trade. Already inside every net figure. null when not read. */
+  readonly priceImpactBps: bigint | null;
   /** (USDG received - gas) per Wall Street share, 1e18. */
   readonly netPricePerShareE18: bigint | null;
   /** Net price against Wall Street. For a sell, positive is the good side. */
@@ -433,6 +449,7 @@ export function evaluateSell(input: SellEvaluationInput): StockSellQuote {
       amountOutRaw: leg.amountOutRaw,
       gasUnits: leg.gasUnits,
       gasUsdE6: gas,
+      priceImpactBps: priceImpactBps(leg),
       netPricePerShareE18,
       netSpreadBps: netPricePerShareE18 === null ? null : floorDiv((netPricePerShareE18 - wallPrice) * BPS, wallPrice),
       failure: leg.failure ?? (leg.amountOutRaw === null ? "quote failed" : null),
@@ -504,6 +521,8 @@ export interface QuoteBuysArgs {
    * They never change the verdict, because KizuiRouter cannot execute them.
    */
   readonly compareWeth: boolean;
+  /** Also read each pool's spot price, to report price impact. */
+  readonly priceImpact?: boolean;
 }
 
 export interface BuyQuotes {
@@ -518,10 +537,15 @@ export interface BuyQuotes {
 
 type QuoterCall = { tokenIn: Address; tokenOut: Address; amountIn: bigint; fee: FeeTier };
 type QuoterResult = { out: bigint | null; gas: bigint | null; failure?: string | undefined };
-type Hop = { out: bigint; gas: bigint };
+type Hop = { out: bigint; gas: bigint; pool: UsdgWethPool };
 
-/** Everything one quoting run reads at a single block. */
-async function openRun(client: KizuiClient, discovery: DiscoveryResult, stocks: readonly Address[]) {
+/** Everything one quoting run reads at a single block. `spotOf` lists the stocks whose pools' spot prices are wanted. */
+async function openRun(
+  client: KizuiClient,
+  discovery: DiscoveryResult,
+  stocks: readonly Address[],
+  spotOf: readonly DiscoveredStock[],
+) {
   const session = client.session();
   const pc = session.publicClient;
   const blockNumber = await pc.getBlockNumber({ cacheTime: 0 });
@@ -530,16 +554,30 @@ async function openRun(client: KizuiClient, discovery: DiscoveryResult, stocks: 
   if (!ethPool) throw new QuoteUnavailableError("no WETH/USDG pool to price gas");
   const { usdg, weth } = discovery;
 
-  const [slot0, ...multipliers] = await multicallChunks(
+  const spotPools = spotOf.length === 0 ? [] : [...discovery.usdgWethPools, ...spotOf.flatMap((s) => s.pools)].map((p) => p.address);
+  const [slot0, ...rest] = await multicallChunks(
     pc,
     [
       { address: ethPool.address, abi: uniswapV3PoolAbi, functionName: "slot0" as const },
       ...stocks.map((address) => ({ address, abi: erc8056Abi, functionName: "uiMultiplier" as const })),
+      ...spotPools.map((address) => ({ address, abi: uniswapV3PoolAbi, functionName: "slot0" as const })),
     ],
     blockNumber,
     500,
     1,
   );
+  const multipliers = rest.slice(0, stocks.length);
+  const sqrtPrices = new Map<Address, bigint>();
+  rest.slice(stocks.length).forEach((r, i) => {
+    const sqrtPriceX96 = r.status === "success" ? (r.result as readonly [bigint, ...unknown[]])[0] : 0n;
+    if (sqrtPriceX96 > 0n) sqrtPrices.set(spotPools[i]!, sqrtPriceX96);
+  });
+  /** null in, or a pool whose spot price was not read, gives null out. */
+  const atSpot = (pool: { address: Address; fee: FeeTier }, tokenIn: Address, tokenOut: Address, amountIn: bigint | null) => {
+    const sqrtPriceX96 = sqrtPrices.get(pool.address);
+    if (amountIn === null || sqrtPriceX96 === undefined) return null;
+    return spotOutRaw(amountIn, pool.fee, sqrtPriceX96, BigInt(tokenIn) < BigInt(tokenOut));
+  };
   if (slot0!.status !== "success") throw new QuoteUnavailableError("the WETH/USDG pool could not be read to price gas");
   const ethUsdE18 = poolPriceE18({
     sqrtPriceX96: (slot0!.result as readonly [bigint, ...unknown[]])[0],
@@ -575,9 +613,10 @@ async function openRun(client: KizuiClient, discovery: DiscoveryResult, stocks: 
     const res = await quote(amounts.flatMap((amountIn) => hopPools.map((p) => ({ tokenIn, tokenOut, amountIn, fee: p.fee }))));
     return amounts.map((_, i) => {
       let best: Hop | null = null;
-      for (const r of res.slice(i * hopPools.length, (i + 1) * hopPools.length)) {
-        if (r.out !== null && r.gas !== null && (!best || r.out > best.out)) best = { out: r.out, gas: r.gas };
-      }
+      hopPools.forEach((pool, k) => {
+        const r = res[i * hopPools.length + k]!;
+        if (r.out !== null && r.gas !== null && (!best || r.out > best.out)) best = { out: r.out, gas: r.gas, pool };
+      });
       return best;
     });
   };
@@ -589,6 +628,7 @@ async function openRun(client: KizuiClient, discovery: DiscoveryResult, stocks: 
     /** null when uiMultiplier() could not be read; never assumed to be 1. */
     uiMultipliers: multipliers.map((r) => (r.status === "success" && (r.result as bigint) > 0n ? (r.result as bigint) : null)),
     rpcUrls: () => session.answeredBy(),
+    atSpot,
     quote,
     bestHops,
   };
@@ -626,7 +666,8 @@ async function quoteSellLegs(run: Run, discovery: DiscoveryResult, requests: rea
     const r = first[i]!;
     const base = { pool: j.pool.address, quoteAsset: j.pool.quoteAsset, fee: j.pool.fee, amountInRaw: j.request.amountInRaw };
     if (j.pool.quoteAsset === "USDG") {
-      legs[j.owner]!.push({ ...base, routable: true, amountOutRaw: r.out, gasUnits: r.gas, failure: r.failure });
+      const spot = run.atSpot(j.pool, j.request.stock.address, usdg, j.request.amountInRaw);
+      legs[j.owner]!.push({ ...base, routable: true, amountOutRaw: r.out, gasUnits: r.gas, spotOutRaw: spot, failure: r.failure });
       return;
     }
     const hop = hopOf.get(i) ?? null;
@@ -635,6 +676,8 @@ async function quoteSellLegs(run: Run, discovery: DiscoveryResult, requests: rea
       routable: false,
       amountOutRaw: hop ? hop.out : null,
       gasUnits: hop && r.gas !== null ? hop.gas + r.gas : null,
+      // Over both hops, like the output.
+      spotOutRaw: hop && run.atSpot(hop.pool, weth, usdg, run.atSpot(j.pool, j.request.stock.address, weth, j.request.amountInRaw)),
       failure: r.failure ?? (hop ? undefined : "WETH -> USDG hop failed"),
     });
   });
@@ -669,7 +712,9 @@ async function quoteBuyLegs(
   const legs: LegQuoteInput[][] = stocks.map(() => []);
   for (const j of jobs) {
     const r = resultOf.get(j);
-    const hopGas = j.pool.quoteAsset === "WETH" && hop ? hop.gas : 0n;
+    const throughWeth = j.pool.quoteAsset === "WETH";
+    const hopGas = throughWeth && hop ? hop.gas : 0n;
+    const spotIn = throughWeth ? hop && run.atSpot(hop.pool, usdg, weth, usdgIn) : usdgIn;
     legs[j.owner]!.push({
       pool: j.pool.address,
       quoteAsset: j.pool.quoteAsset,
@@ -678,6 +723,8 @@ async function quoteBuyLegs(
       amountInRaw: usdgIn,
       amountOutRaw: r?.out ?? null,
       gasUnits: r && r.gas !== null ? r.gas + hopGas : null,
+      // Over both hops, like the output.
+      spotOutRaw: run.atSpot(j.pool, throughWeth ? weth : usdg, j.stock.address, spotIn),
       failure: r ? r.failure : "USDG -> WETH hop failed",
     });
   }
@@ -698,7 +745,7 @@ export async function quoteBuys(args: QuoteBuysArgs): Promise<BuyQuotes> {
   if (usdSizeE6 <= 0n) throw new RangeError("quoteBuys: usdSizeE6 must be positive");
   const stocks = items.map((i) => findStock(discovery, i.stock));
   const usdgDecimals = discovery.usdg.decimals;
-  const run = await openRun(client, discovery, stocks.map((s) => s.address));
+  const run = await openRun(client, discovery, stocks.map((s) => s.address), args.priceImpact ? stocks : []);
 
   const buys = await quoteBuyLegs(run, discovery, stocks, usdToUsdgRaw(usdSizeE6, usdgDecimals), compareWeth);
 
@@ -759,7 +806,7 @@ export async function quoteBuys(args: QuoteBuysArgs): Promise<BuyQuotes> {
  */
 export async function quoteBuy(args: QuoteBuyArgs): Promise<StockBuyQuote> {
   const { client, discovery, usdSizeE6, stock, wallSt } = args;
-  const { quotes, failures } = await quoteBuys({ client, discovery, usdSizeE6, items: [{ stock, wallSt }], compareWeth: true });
+  const { quotes, failures } = await quoteBuys({ client, discovery, usdSizeE6, items: [{ stock, wallSt }], compareWeth: true, priceImpact: true });
   const quote = quotes[0];
   if (!quote) throw new QuoteUnavailableError(failures[0]?.reason ?? NO_ROUTE);
   return quote;
@@ -773,7 +820,7 @@ export async function quoteSell(args: QuoteBuyArgs): Promise<StockSellQuote> {
     throw new QuoteUnavailableError("a sell is sized at the Wall Street price, which is unavailable");
   }
   const stock = findStock(discovery, args.stock);
-  const run = await openRun(client, discovery, [stock.address]);
+  const run = await openRun(client, discovery, [stock.address], [stock]);
   const uiMultiplierE18 = run.uiMultipliers[0] ?? null;
   if (uiMultiplierE18 === null) throw new QuoteUnavailableError("uiMultiplier() could not be read");
   const amountInRaw = sellAmountRaw(usdSizeE6, wallSt.priceE18, uiMultiplierE18, stock.decimals);
