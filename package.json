@@ -1,0 +1,19 @@
+{
+  "name": "kizui",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --build --force",
+    "lint": "npm run lint --workspace @kizui/web",
+    "dev": "npm run dev --workspace @kizui/web",
+    "build": "npm run build --workspace @kizui/web",
+    "preview": "npm run preview --workspace @kizui/web",
+    "deploy": "npm run deploy --workspace @kizui/web"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

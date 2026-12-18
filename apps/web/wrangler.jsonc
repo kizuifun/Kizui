@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "kizui",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  // Phase 11 fills routes.
+  "routes": [],
+  "hyperdrive": [
+    {
+      "binding": "DB",
+      // Phase 11 fills the real Hyperdrive id.
+      "id": "<hyperdrive-id>"
+    }
+  ],
+  "vars": {
+    "CHAIN_ID": "4663"
+  }
+}
