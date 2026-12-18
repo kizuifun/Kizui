@@ -103,7 +103,7 @@ function toApiError(err: unknown): ApiError {
   if (err instanceof ApiError) return err;
   if (err instanceof EquityUnavailableError) return new ApiError("EQUITY_UNAVAILABLE", "Wall Street prices are unavailable right now");
   if (isRpcFailure(err)) return new ApiError("RPC_UNAVAILABLE", "the chain RPC is not answering right now");
-  return new ApiError("INTERNAL", "something went wrong");
+  return new ApiError("INTERNAL", "the server failed before it could answer");
 }
 
 /** Turns any error into one a caller may see, and logs it when it was not raised on purpose. */

@@ -184,7 +184,7 @@ describe("tools/call", () => {
     vi.mocked(spreads).mockRejectedValueOnce(new ApiError("UNKNOWN_SYMBOL", "X is not a tradable stock"));
     expect((await call("get_stock_spreads")).body.error).toMatchObject({ code: -32602, data: { code: "UNKNOWN_SYMBOL" } });
     vi.mocked(spreads).mockRejectedValueOnce(new Error("secret detail"));
-    expect((await call("get_stock_spreads")).body.error).toEqual({ code: -32603, message: "something went wrong", data: { code: "INTERNAL" } });
+    expect((await call("get_stock_spreads")).body.error).toEqual({ code: -32603, message: "the server failed before it could answer", data: { code: "INTERNAL" } });
   });
 
   it("answers a plain { name, arguments } body with the same result, without the envelope", async () => {

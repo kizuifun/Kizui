@@ -1,0 +1,260 @@
+/*
+ * The stylesheet: base, motion, components. Colours come from tokens.css only.
+ * Nothing here relies on a style attribute, so a strict content security
+ * policy can stay strict.
+ */
+
+/* ---------------------------------------------------------------- base */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--cream);
+  font: 400 15px/1.6 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(34px, 6vw, 56px); }
+h2 { font-size: 24px; }
+h3 { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+p { margin: 0; max-width: 68ch; }
+
+a { color: inherit; text-decoration-color: var(--cream-faint); text-underline-offset: 3px; transition: text-decoration-color var(--quick); }
+a:hover { text-decoration-color: currentColor; }
+
+/* One focus ring everywhere. --forest-soft alone is faint on these greens, so whatever has an outline also turns it --cream. */
+:focus-visible { outline: 2px solid var(--forest-soft); outline-offset: 2px; border-radius: var(--radius); }
+a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+
+.wordmark { font: 700 18px/1 var(--display); letter-spacing: -.02em; }
+.dim { color: var(--cream-dim); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* -------------------------------------------------------------- motion */
+
+.lattice { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+/* The ring around the pointer, and the only round thing on the site. */
+.cursor {
+  position: fixed; top: 0; left: 0; z-index: 100; display: none;
+  width: 0; height: 0; pointer-events: none; opacity: 0;
+  transition: opacity var(--quick);
+}
+.cursor::before {
+  content: ""; position: absolute; width: 19px; height: 19px;
+  border: 1px solid var(--cream-dim); border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width var(--grow) var(--ease), height var(--grow) var(--ease);
+}
+.cursor.wide::before { width: 52px; height: 52px; }
+.cursor.on { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .cursor { display: block; } }
+
+/* Hidden only where a script can bring it back and motion is welcome. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .rv { opacity: 0; transform: translateY(26px); transition: opacity 1s var(--ease), transform 1s var(--ease); }
+  .rv.in { opacity: 1; transform: none; }
+  .rv:nth-child(4n + 1) { transition-delay: .1s; }
+  .rv:nth-child(4n + 2) { transition-delay: .2s; }
+  .rv:nth-child(4n + 3) { transition-delay: .3s; }
+  .rv:nth-child(4n + 4) { transition-delay: .4s; }
+}
+
+@keyframes word-in { from { opacity: 0; transform: translateY(.42em); filter: blur(7px); } }
+.word { display: inline-block; animation: word-in .7s var(--ease) backwards; }
+.word:nth-child(2) { animation-delay: .085s; }
+.word:nth-child(3) { animation-delay: .17s; }
+.word:nth-child(4) { animation-delay: .255s; }
+.word:nth-child(5) { animation-delay: .34s; }
+.word:nth-child(6) { animation-delay: .425s; }
+.word:nth-child(7) { animation-delay: .51s; }
+.word:nth-child(8) { animation-delay: .595s; }
+.word:nth-child(9) { animation-delay: .68s; }
+.word:nth-child(10) { animation-delay: .765s; }
+.word:nth-child(11) { animation-delay: .85s; }
+.word:nth-child(n + 12) { animation-delay: .935s; }
+
+/* ------------------------------------------------------------- numbers */
+
+/* Old and new share one grid cell, so a change never moves anything. */
+.num {
+  display: inline-grid; justify-items: end;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+  margin: 0 calc(var(--s-half) * -1); padding: 0 var(--s-half); border-radius: var(--radius);
+}
+.num > * { grid-area: 1 / 1; }
+.num-6 { min-width: calc(6ch + var(--s-1)); }
+.num-8 { min-width: calc(8ch + var(--s-1)); }
+.num-10 { min-width: calc(10ch + var(--s-1)); }
+.num-12 { min-width: calc(12ch + var(--s-1)); }
+.num-16 { min-width: calc(16ch + var(--s-1)); }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes flash-good { from { background: color-mix(in srgb, var(--good) 12%, transparent); } }
+@keyframes flash-bad { from { background: color-mix(in srgb, var(--bad) 12%, transparent); } }
+.num .new { animation: fade-in 180ms linear; }
+.num .old { animation: fade-out 180ms linear forwards; }
+.num.good { animation: flash-good 400ms steps(1, jump-end); }
+.num.bad { animation: flash-bad 400ms steps(1, jump-end); }
+
+/* -------------------------------------------------------------- button */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 30px; padding: 0 14px;
+  border: 1px solid var(--cream-dim); border-radius: var(--radius);
+  background: transparent; color: var(--cream);
+  font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--quick), border-color var(--quick);
+}
+.btn:hover { background: var(--panel-2); border-color: var(--cream); }
+.btn:active { background: var(--panel); }
+.btn:focus-visible { border-color: var(--cream); }
+.btn.primary { background: var(--forest); border-color: var(--forest-soft); }
+.btn.primary:hover { background: var(--forest-soft); border-color: var(--cream-dim); }
+.btn.primary:active { background: var(--forest); }
+.btn.primary:focus-visible { border-color: var(--cream); }
+.btn:disabled { opacity: .4; pointer-events: none; }
+
+/* --------------------------------------------------------------- field */
+
+.field { display: grid; align-content: start; gap: var(--s-1); }
+.field label { font-weight: 500; font-size: 13px; line-height: 1.2; }
+.field input {
+  width: 100%; height: 36px; padding: 0 var(--s-1) 0 12px;
+  border: 1px solid var(--cream-faint); border-radius: var(--radius);
+  background: var(--panel); color: var(--cream); font: 400 14px/1 var(--ui);
+  transition: border-color var(--quick);
+}
+.field input.figures { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.field input::placeholder { color: var(--cream-dim); opacity: 1; }
+.field input:hover { border-color: var(--cream-dim); }
+.field input:focus { outline: 2px solid var(--forest-soft); outline-offset: 0; border-color: var(--cream); }
+.field input[aria-invalid="true"] { border-color: var(--bad); }
+.field input:disabled { opacity: .4; }
+.field .note { font-size: 13px; line-height: 1.4; color: var(--cream-dim); }
+.field .note.wrong { color: var(--cream); }
+.field .note.wrong::before { content: "!"; margin-right: var(--s-1); color: var(--bad); font: 500 13px/1 var(--mono); }
+/* Below 16px a phone zooms the page when the field is tapped. */
+@media (hover: none) { .field input { font-size: 16px; } }
+
+/* ----------------------------------------------------------- data rows */
+
+.rows { margin: 0; }
+.row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2);
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.row:last-child { border-bottom: 0; }
+.row dt, .table th { color: var(--cream-dim); font: 400 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.row dd { margin: 0; font: 400 14px/1.4 var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* --------------------------------------------------------------- table */
+
+.table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.table caption { padding-bottom: var(--s-1); text-align: left; color: var(--cream-dim); font-size: 13px; }
+.table th, .table td { padding: 10px var(--s-2) 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.table th:last-child, .table td:last-child { padding-right: 0; }
+.table thead th { vertical-align: bottom; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table tbody th { color: var(--cream); font: 500 14px/1.4 var(--ui); letter-spacing: 0; text-transform: none; }
+.table .right { text-align: right; }
+/* content-box: the padding comes on top of the fixed width. */
+.table td.right { box-sizing: content-box; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) { .table .right + :not(.right) { padding-left: var(--s-2); } }
+@media (hover: hover) { .table tbody tr:hover > * { background: var(--panel-2); } }
+
+@media (max-width: 699.98px) {
+  .table, .table tbody, .table tr, .table caption { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody tr { padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table tbody tr > * {
+    display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2);
+    padding: 6px 0; border-bottom: 0; text-align: right;
+  }
+  .table tbody tr > td::before {
+    content: attr(data-label); color: var(--cream-dim); text-align: left;
+    font: 400 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+  }
+  .table tbody tr > th { font-size: 16px; }
+  .table tbody tr:hover > * { background: none; }
+}
+
+/* --------------------------------------------------------------- panel */
+
+.panel {
+  --behind: var(--bg);
+  position: relative; padding: var(--s-3);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+/* The four corner brackets: one brighter outline, cut away everywhere but the corners. */
+.panel::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  border: 1px solid var(--cream-dim); border-radius: var(--radius);
+  --cut: linear-gradient(currentColor 0 0) no-repeat;
+  mask: var(--cut) 0 0 / 7px 7px, var(--cut) 100% 0 / 7px 7px, var(--cut) 0 100% / 7px 7px, var(--cut) 100% 100% / 7px 7px;
+}
+.panel > h3 + p { margin-top: var(--s-1); }
+.panel .panel { --behind: var(--panel); background: var(--panel-2); }
+/* Sits on the top rule: the upper half is in front of what is behind the panel, the lower half in front of the panel. */
+.panel > .caption {
+  position: absolute; top: 0; left: var(--s-2); max-width: calc(100% - var(--s-4)); transform: translateY(-50%);
+  padding: 0 var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: linear-gradient(var(--behind) 50%, var(--panel) 50%); color: var(--cream-dim);
+  font: 400 11px/16px var(--mono);
+}
+.panel .panel > .caption { background: linear-gradient(var(--behind) 50%, var(--panel-2) 50%); }
+a.panel { display: block; text-decoration: none; transition: background-color var(--quick), border-color var(--quick); }
+a.panel:hover, a.panel:focus-visible { background: var(--panel-2); border-color: var(--cream-dim); }
+@media (max-width: 699.98px) { .panel { padding: var(--s-3) var(--s-2) var(--s-2); } }
+
+/* ------------------------------------------------------- verdict badge */
+
+/* The word is --cream, so it reads the same to everyone; the sign and the outline carry the colour. */
+.verdict {
+  --tone: var(--cream-dim);
+  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px;
+  border: 1px solid var(--tone); border-radius: var(--radius); color: var(--cream);
+  font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+}
+.verdict .sign { color: var(--tone); font-size: 13px; }
+.verdict.profitable { --tone: var(--good); }
+.verdict.marginal { --tone: var(--warn); }
+.verdict.not-profitable { --tone: var(--bad); }
+.verdict.unpriced { border-style: dashed; }
+
+/* ----------------------------------------------- loading, empty, error */
+
+@keyframes pulse { 50% { opacity: .35; } }
+.skeleton { display: flex; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.skeleton:last-child { border-bottom: 0; }
+.skeleton::before, .skeleton::after { content: ""; height: 12px; border-radius: var(--radius); background: var(--line); animation: pulse 1.6s ease-in-out infinite; }
+.skeleton::before { width: 24%; }
+.skeleton::after { width: 16%; }
+.skeleton:nth-child(3n + 1)::before { width: 32%; }
+.skeleton:nth-child(3n + 2)::after { width: 22%; }
+
+.notice { display: grid; justify-items: start; gap: var(--s-2); }
+.notice .what { color: var(--bad); font: 500 18px/1.2 var(--display); }
+.panel.failed { border-color: var(--bad); }
+.panel.failed::before { border-color: var(--bad); }
+
+/* ------------------------------------------------------ reduced motion */
+
+/* Transitions take their length from tokens.css, which shortens it to 140ms. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  .num .old { display: none; }
+}

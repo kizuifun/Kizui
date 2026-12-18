@@ -1,0 +1,29 @@
+/* Layout of this one page. Components live in ../kizui.css. */
+.guide { max-width: 1120px; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-12); }
+.guide > header { display: grid; gap: var(--s-3); padding: var(--s-6) 0 var(--s-8); }
+.guide > section { display: grid; gap: var(--s-3); padding: var(--s-6) 0; border-top: 1px solid var(--line); }
+.guide .specimen { display: grid; gap: var(--s-3); min-width: 0; }
+.guide .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.guide .two { display: grid; gap: var(--s-4) var(--s-3); }
+.guide .type-display { font: 700 34px/1.1 var(--display); letter-spacing: -.02em; }
+.guide .type-mono { font: 400 18px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.guide .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.guide .swatch { display: grid; gap: var(--s-1); font: 400 11px/1.4 var(--mono); }
+.guide .swatch::before { content: ""; height: 48px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--swatch); }
+.guide .bg { --swatch: var(--bg); }
+.guide .panel-1 { --swatch: var(--panel); }
+.guide .panel-2 { --swatch: var(--panel-2); }
+.guide .forest { --swatch: var(--forest); }
+.guide .forest-soft { --swatch: var(--forest-soft); }
+.guide .cream { --swatch: var(--cream); }
+.guide .cream-dim { --swatch: var(--cream-dim); }
+.guide .cream-faint { --swatch: var(--cream-faint); }
+.guide .rule { --swatch: var(--line); }
+.guide .accent { --swatch: var(--accent); }
+.guide .good { --swatch: var(--good); }
+.guide .bad { --swatch: var(--bad); }
+.guide .warn { --swatch: var(--warn); }
+@media (min-width: 900px) {
+  .guide > section { grid-template-columns: 200px minmax(0, 1fr); }
+  .guide .two { grid-template-columns: 1fr 1fr; }
+}

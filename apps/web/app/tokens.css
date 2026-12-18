@@ -1,0 +1,53 @@
+/* Every colour on the site. No other file may contain one. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0B1F18;            /* page */
+  --panel: #112B22;         /* raised surface */
+  --panel-2: #16352A;       /* hover, nested */
+  --forest: #144838;        /* brand, the mark */
+  --forest-soft: #1E6049;   /* borders on brand surfaces, focus ring */
+  --cream: #FAF6EC;         /* primary text */
+  --cream-dim: rgba(250, 246, 236, .62);
+  --cream-faint: rgba(250, 246, 236, .38);  /* 3.3:1 on --bg: never for text that has to be read */
+  --line: rgba(250, 246, 236, .14);
+  --accent: #C8A24A;        /* the one gold, used sparingly */
+  --good: #4FB286;          /* a real discount */
+  --bad: #D4694F;           /* a premium, or a loss */
+  --warn: #D9A441;          /* marginal */
+
+  /* "Figures" holds only digits, so a number is in the mono face even inside a sentence. */
+  --display: "Figures", "Space Grotesk", system-ui, sans-serif;
+  --ui: "Figures", "Inter", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* 8px scale, with one half step for the inside of small things. */
+  --s-half: 4px;
+  --s-1: 8px;
+  --s-2: 16px;
+  --s-3: 24px;
+  --s-4: 32px;
+  --s-6: 48px;
+  --s-8: 64px;
+  --s-12: 96px;
+
+  --radius: 3px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --quick: 160ms;
+  --grow: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 140ms; --grow: 140ms; }
+}
+
+/* Self-hosted, latin only. These files are cached forever: give a changed file a new name. */
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/space-grotesk-500.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/space-grotesk-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/inter-500.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/ibm-plex-mono-500.woff2") format("woff2"); }
+@font-face { font-family: "Figures"; font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+30-39; src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2"); }
+@font-face { font-family: "Figures"; font-weight: 500; font-style: normal; font-display: swap; unicode-range: U+30-39; src: url("/fonts/ibm-plex-mono-500.woff2") format("woff2"); }
