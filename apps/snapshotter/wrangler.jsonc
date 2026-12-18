@@ -12,8 +12,8 @@
   "hyperdrive": [
     {
       "binding": "DB",
-      // Phase 11 fills the real Hyperdrive id, the same one as apps/web.
-      "id": "<hyperdrive-id>"
+      // The Hyperdrive config kizui-db. Both Workers use the same one.
+      "id": "0aade6e8c56b4eed952196ee1bfb7770"
     }
   ]
   // Secret, the same as apps/web: RPC_URLS, if used.

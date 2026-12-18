@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, getAddress, numberToHex, type Address } from "viem";
 import { erc8056Abi, uniswapV3FactoryAbi } from "../src/abis.js";
 import { robinhoodChain } from "../src/chain.js";
-import { createKizuiClient, multicallChunks, PATIENT_PAUSES_MS, StateUnavailableError } from "../src/client.js";
+import { createKizuiClient, isRpcRefusal, multicallChunks, PATIENT_PAUSES_MS, StateUnavailableError } from "../src/client.js";
 import { poolCreatedLogs } from "../src/discovery.js";
 
 const QUOTE = getAddress(robinhoodChain.usdg);
 const URL = "https://rpc.test";
 
 type Rpc = { method: string; params: unknown[] };
-type Reply = { result: unknown } | { error: { code: number; message: string } } | "429" | "timeout";
+type Reply = ({ result: unknown } | { error: { code: number; message: string } }) & { status?: number } | "429" | "timeout";
 
 /** Replaces fetch with a scripted RPC; no network. */
 function stubRpc(reply: (req: Rpc, n: number) => Reply): Rpc[] {
@@ -20,7 +20,8 @@ function stubRpc(reply: (req: Rpc, n: number) => Reply): Rpc[] {
     const r = reply(req, seen.length);
     if (r === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
     if (r === "429") return new Response("", { status: 429 });
-    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, ...r }), { status: 200 });
+    const { status = 200, ...body } = r;
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, ...body }), { status });
   });
   return seen;
 }
@@ -73,6 +74,22 @@ describe("poolCreatedLogs", () => {
     expect(found.map((p) => p.address)).toEqual(POOLS.map((p) => p.pool));
   });
 
+  it("narrows a range that is refused with HTTP 400", async () => {
+    stubRpc((req) => {
+      const [from, to] = range(req);
+      if (to - from < 10_000n) return { result: logsIn(from, to) };
+      return { status: 400, error: { code: -32600, message: "You can make eth_getLogs requests with up to a 10000 block range." } };
+    });
+    expect((await scan()).map((p) => p.address)).toEqual(POOLS.map((p) => p.pool));
+  });
+
+  it("reports why the RPC refused when no useful range is accepted", async () => {
+    stubRpc(() => ({ status: 400, error: { code: -32600, message: "Under the Free tier plan, up to a 10 block range." } }));
+    const err = await scan().catch((e: unknown) => e);
+    expect(String(err)).toMatch(/Free tier plan/);
+    expect(isRpcRefusal(err)).toBe(true);
+  });
+
   it("survives 429s that end in a timeout", async () => {
     stubRpc((req, n) => (n <= 2 ? "429" : n === 3 ? "timeout" : { result: logsIn(...range(req)) }));
     const done = scan();
@@ -83,7 +100,7 @@ describe("poolCreatedLogs", () => {
   it("gives up after a bounded number of pauses when 429s never stop", async () => {
     const seen = stubRpc(() => "429");
     const done = scan();
-    const failed = expect(done).rejects.toThrow(/HTTP 429/);
+    const failed = expect(done).rejects.toSatisfy((e) => /HTTP 429/.test(String(e)) && !isRpcRefusal(e));
     await vi.runAllTimersAsync();
     await failed;
     // Three attempts per request: the first plus two client-level retries.

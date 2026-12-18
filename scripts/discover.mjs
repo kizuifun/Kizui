@@ -1,10 +1,11 @@
 // Fills the pools table. The first run searches the factory's whole history and
-// takes about ten minutes on the public RPC; later runs only look at new blocks,
-// which the snapshot worker also does by itself.
-// Reads DATABASE_URL, and RPC_URLS if set. Run with: npm run discover
+// takes about ten minutes; later runs only look at new blocks, which the snapshot
+// worker also does by itself where its RPC allows a search of 1,000 blocks or more.
+// Always uses the public RPC, which allows wide searches and answers a computer
+// but not a Worker. Reads DATABASE_URL. Run with: npm run discover
 import { createKizuiClient, discoverStocks } from "@kizui/sdk";
 import { getUniverse, openDb, saveUniverse } from "../apps/web/src/db.ts";
-import { describeError, parseRpcUrls } from "../apps/web/src/rpc.ts";
+import { describeError } from "../apps/web/src/rpc.ts";
 
 // The public RPC can refuse a busy caller for minutes at a time.
 const PAUSES_MS = [2, 5, 10, 30, 60, 60, 60, 60, 60, 60].map((seconds) => seconds * 1000);
@@ -12,7 +13,7 @@ const PAUSES_MS = [2, 5, 10, 30, 60, 60, 60, 60, 60, 60].map((seconds) => second
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const client = createKizuiClient({ rpcUrls: parseRpcUrls(process.env.RPC_URLS), transientPausesMs: PAUSES_MS });
+  const client = createKizuiClient({ transientPausesMs: PAUSES_MS });
 
   // Not held open during the search: a serverless database drops idle connections.
   const withDb = async (fn) => {

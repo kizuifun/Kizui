@@ -13,6 +13,7 @@ export {
 export {
   createKizuiClient,
   isRpcFailure,
+  isRpcRefusal,
   RpcResponseError,
   RpcUnavailableError,
   robinhoodViemChain,

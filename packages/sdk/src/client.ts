@@ -98,6 +98,13 @@ function describe(err: unknown): string {
   return String(err);
 }
 
+/** The JSON-RPC error in a response's body; null when there is none. */
+async function jsonRpcError(res: Response): Promise<{ code: number; message: string; data?: unknown } | null> {
+  const body = (await res.json().catch(() => null)) as { error?: { code?: unknown; message?: unknown; data?: unknown } } | null;
+  const { code, message, data } = body?.error ?? {};
+  return typeof code === "number" && typeof message === "string" ? { code, message, data } : null;
+}
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function createKizuiClient(options: KizuiClientOptions = {}): KizuiClient {
@@ -144,6 +151,9 @@ export function createKizuiClient(options: KizuiClientOptions = {}): KizuiClient
           continue;
         }
         if (!res.ok) {
+          // Some providers send a JSON-RPC error, such as a block range they refuse, with a 400.
+          const refusal = res.status === 400 ? await jsonRpcError(res) : null;
+          if (refusal) throw new RpcResponseError(url, refusal.code, refusal.message, refusal.data);
           attempts.push({ url, error: `HTTP ${res.status}` });
           break;
         }
@@ -238,6 +248,14 @@ export class StateUnavailableError extends Error {
 export function isRpcFailure(err: unknown): boolean {
   for (let e = err; e; e = (e as { cause?: unknown }).cause) {
     if (e instanceof RpcUnavailableError || e instanceof StateUnavailableError) return true;
+  }
+  return false;
+}
+
+/** True when an RPC answered by refusing the request, rather than being out of reach. */
+export function isRpcRefusal(err: unknown): boolean {
+  for (let e = err; e; e = (e as { cause?: unknown }).cause) {
+    if (e instanceof RpcResponseError) return true;
   }
   return false;
 }

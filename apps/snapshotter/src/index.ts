@@ -21,6 +21,7 @@ export default {
           ? `nothing stored: no stock had a net figure at block ${taken.blockNumber}`
           : `snapshot ${taken.id} at block ${taken.blockNumber}: ${taken.stored} stocks, ${taken.profitable} PROFITABLE`,
       );
+      if (taken.searchRefused !== null) console.warn(`new pools not searched for, run npm run discover: ${taken.searchRefused}`);
       for (const s of taken.skipped) console.log(`no row for ${s.symbol} (${s.token_address}): ${s.reason}`);
 
       // The first run of each hour also collapses readings older than seven days.

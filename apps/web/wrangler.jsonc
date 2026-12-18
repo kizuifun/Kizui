@@ -10,13 +10,12 @@
   },
   "workers_dev": false,
   "preview_urls": false,
-  // Phase 11 fills routes.
-  "routes": [],
+  "routes": [{ "pattern": "kizui.fun", "custom_domain": true }],
   "hyperdrive": [
     {
       "binding": "DB",
-      // Phase 11 fills the real Hyperdrive id.
-      "id": "<hyperdrive-id>"
+      // The Hyperdrive config kizui-db. Both Workers use the same one.
+      "id": "0aade6e8c56b4eed952196ee1bfb7770"
     }
   ],
   "vars": {

@@ -1,8 +1,16 @@
-import { discoverStocks, type KizuiClient, type StockBuyQuote } from "@kizui/sdk";
+import {
+  discoverStocks,
+  isRpcRefusal,
+  readStocks,
+  type KizuiClient,
+  type KnownPool,
+  type ScannedDiscovery,
+  type StockBuyQuote,
+} from "@kizui/sdk";
 import { getUniverse, saveSnapshot, type Db, type NewQuote, type SkippedQuote } from "../../web/src/db.ts";
 import { loadWallStreet, type EquitySource } from "../../web/src/equity/index.ts";
 import { quoteUniverse } from "../../web/src/market.ts";
-import { rpcLabel } from "../../web/src/rpc.ts";
+import { describeError, rpcLabel } from "../../web/src/rpc.ts";
 
 function toRow(q: StockBuyQuote): NewQuote {
   return {
@@ -27,6 +35,24 @@ export interface SnapshotResult {
   readonly profitable: number;
   /** Discovered stocks with no row in this snapshot, and why. */
   readonly skipped: readonly SkippedQuote[];
+  /** Why the RPC would not search for new pools; null when it did. */
+  readonly searchRefused: string | null;
+}
+
+type Universe = { readonly pools: readonly KnownPool[]; readonly scannedTo: bigint };
+
+/**
+ * The tradable stocks, with any pool created since the last search. Some RPC
+ * plans serve everything but that search. The known pools are then read alone,
+ * and scannedTo stays where it was so a later search misses nothing.
+ */
+async function findStocks(client: KizuiClient, since: Universe): Promise<{ discovery: ScannedDiscovery; refused: string | null }> {
+  try {
+    return { discovery: await discoverStocks(client, { ttlMs: 0, since }), refused: null };
+  } catch (err) {
+    if (!isRpcRefusal(err)) throw err;
+    return { discovery: { ...(await readStocks(client, since.pools)), scannedTo: since.scannedTo }, refused: describeError(err) };
+  }
 }
 
 /**
@@ -37,7 +63,7 @@ export async function takeSnapshot(sql: Db, client: KizuiClient, source: EquityS
   const since = await getUniverse(sql);
   if (!since) throw new Error("no stocks have been discovered yet: run npm run discover once");
 
-  const discovery = await discoverStocks(client, { ttlMs: 0, since });
+  const { discovery, refused } = await findStocks(client, since);
   const wallStreet = await loadWallStreet(source, [...new Set(discovery.stocks.map((s) => s.symbol))]);
   if (wallStreet.equityAt === null) throw new Error(`${source.name} has no usable price for any stock`);
   const result = await quoteUniverse(client, discovery, wallStreet);
@@ -65,5 +91,6 @@ export async function takeSnapshot(sql: Db, client: KizuiClient, source: EquityS
       ...saved.skipped,
       ...result.failures.map((f) => ({ symbol: f.stock.symbol, token_address: f.stock.address, reason: f.reason })),
     ],
+    searchRefused: refused,
   };
 }

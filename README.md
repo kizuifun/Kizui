@@ -63,12 +63,15 @@ Each file in `migrations/` runs once, in its own transaction. Running the
 command again applies nothing.
 
 Then fill the `pools` table once. The first run searches the whole chain and
-takes about ten minutes on the public RPC; after that the snapshot worker keeps
-it current by itself:
+takes about ten minutes; later runs take seconds. It always uses the public RPC:
 
 ```sh
 npm run discover
 ```
+
+The snapshot worker looks for new pools too, if its RPC allows `eth_getLogs`
+over 1,000 blocks or more. If not, it keeps to the pools it knows and says so in
+its log. Run `npm run discover` now and then to add new ones.
 
 The app reaches Postgres through the Hyperdrive binding `DB`. Local development
 needs the connection string in this variable:
@@ -114,5 +117,6 @@ Local secrets go in `apps/web/.dev.vars` and `apps/snapshotter/.dev.vars`,
 which are gitignored:
 
 ```
-RPC_URLS   optional, comma-separated RPC URLs tried in order
+RPC_URLS   comma-separated RPC URLs tried in order; the public RPC if unset,
+           which turns away requests from Cloudflare
 ```
