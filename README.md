@@ -2,8 +2,7 @@
 
 Kizui is a router for tokenized stocks on Robinhood Chain (chain id 4663).
 This repository holds its Foundry contracts project, a TypeScript SDK, and a
-Next.js web app deployed to Cloudflare Workers. It is a skeleton for now: no
-contracts or application logic exist yet.
+Next.js web app deployed to Cloudflare Workers.
 
 ## Repo layout
 
@@ -84,6 +83,19 @@ contain a password, even for a local database that ignores it.
 
 `scripts/check-db.sql` holds consistency queries to paste into the Neon SQL
 editor.
+
+## API
+
+Read-only JSON under `/api`: `chain-status`, `spreads`, `route-quote`, `history`
+and `pools`. No key is needed; anonymous callers get 60 requests a minute.
+
+`/api/mcp` offers the same data to agents as JSON-RPC 2.0 tools:
+`get_stock_spreads`, `compare_stock_routes` and `get_spread_history`.
+
+```sh
+curl -sS -X POST localhost:3000/api/mcp -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
 
 ## Secrets
 

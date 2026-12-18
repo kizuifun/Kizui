@@ -9,12 +9,14 @@ import { quoteUniverse } from "./market.ts";
  * repeat the same chain reads. Only finished values are shared: in a Worker one
  * request must not wait on another request's promise.
  */
-function remember<T>(ttlMs: number): (load: () => Promise<T>) => Promise<T> {
-  let kept: { readonly value: T; readonly until: number } | null = null;
-  return async (load) => {
-    if (kept && kept.until > Date.now()) return kept.value;
+function remember<T>(ttlMs: number): (load: () => Promise<T>, key?: string) => Promise<T> {
+  const kept = new Map<string, { readonly value: T; readonly until: number }>();
+  return async (load, key = "") => {
+    for (const [k, v] of kept) if (v.until <= Date.now()) kept.delete(k);
+    const hit = kept.get(key);
+    if (hit) return hit.value;
     const value = await load();
-    kept = { value, until: Date.now() + ttlMs };
+    kept.set(key, { value, until: Date.now() + ttlMs });
     return value;
   };
 }
@@ -72,13 +74,18 @@ export async function equitySession(ctx: ApiContext): Promise<WallStreet> {
   return w;
 }
 
-/** Net figures for every tradable stock at the default size. */
-export async function liveSpreads(ctx: ApiContext): Promise<BuyQuotes> {
-  const { quotes, wallStreet } = await keepSpreads(async () => {
+/** Net figures for every tradable stock at one size, or only for `symbols`, in upper case. */
+export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: readonly string[] | null): Promise<BuyQuotes> {
+  const load = async () => {
     const discovery = await liveStocks(ctx);
+    const known = new Map(discovery.stocks.map((s) => [s.symbol.toUpperCase(), s.symbol]));
+    const unknown = symbols?.find((s) => !known.has(s));
+    if (unknown !== undefined) throw new ApiError("UNKNOWN_SYMBOL", `${unknown.slice(0, 40)} is not a tradable stock`);
     const wallStreet = await wallStreetFor(ctx, discovery.stocks);
-    return { wallStreet, quotes: await quoteUniverse(ctx.client, discovery, wallStreet) };
-  });
+    const wanted = symbols && new Set(symbols.map((s) => known.get(s)!));
+    return { wallStreet, quotes: await quoteUniverse(ctx.client, discovery, wallStreet, usdSizeE6, wanted) };
+  };
+  const { quotes, wallStreet } = await keepSpreads(load, JSON.stringify([String(usdSizeE6), symbols && [...new Set(symbols)].sort()]));
   setEquityMeta(ctx, wallStreet);
   setChainMeta(ctx.meta, quotes);
   return quotes;

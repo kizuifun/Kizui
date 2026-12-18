@@ -2,7 +2,7 @@ import type { MarketSession, WallStQuote } from "@kizui/sdk";
 import { EquityUnavailableError, type EquitySource } from "./types.ts";
 import { createYahooSource } from "./yahoo.ts";
 
-export { EquityUnavailableError, type EquityQuote, type EquitySource } from "./types.ts";
+export { EquityUnavailableError, isTicker, type EquityQuote, type EquitySource } from "./types.ts";
 
 /** During the regular session a price older than this is not a price. */
 export const MAX_REGULAR_AGE_MS = 15 * 60_000;

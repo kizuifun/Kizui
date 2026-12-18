@@ -1,0 +1,336 @@
+import pkg from "../package.json" with { type: "json" };
+import { ApiError, metaJson, NO_STORE, report, serve, STATUS, type ApiContext } from "./api.ts";
+import { isTicker } from "./equity/index.ts";
+import { history, parseUsdSize, routeQuote, spreads } from "./handlers.ts";
+import { liveStocks } from "./live.ts";
+import { DEFAULT_SIZE_E6 } from "./market.ts";
+
+/*
+ * POST /api/mcp: the data routes as JSON-RPC 2.0 tools. Read-only. A tool that
+ * writes, signs or takes a private key does not belong here. This file only
+ * speaks the protocol and checks arguments; the answers come from handlers.ts.
+ */
+
+const ROUTE = "/api/mcp";
+const SERVER_INFO = { name: "kizui", version: pkg.version };
+
+/**
+ * Protocol revisions that open with an initialize handshake, newest first.
+ * Later ones have none; their clients read the 400 below and fall back.
+ */
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const PARSE_ERROR = -32700;
+const INVALID_REQUEST = -32600;
+const METHOD_NOT_FOUND = -32601;
+const INVALID_PARAMS = -32602;
+const INTERNAL = -32603;
+/** From the range JSON-RPC leaves to servers. It has no standard code for this. */
+const RATE_LIMITED = -32000;
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+
+type Args = Readonly<Record<string, unknown>>;
+
+interface Tool {
+  readonly name: string;
+  readonly description: string;
+  /** `tickers` is null when the stocks could not be read just now. */
+  readonly inputSchema: (tickers: readonly string[] | null) => { readonly properties: object; readonly required?: readonly string[] };
+  readonly run: (ctx: ApiContext, args: Args) => Promise<ToolOutput>;
+}
+
+interface ToolOutput {
+  readonly data: object;
+  /** What to put in the text content when the data is too long to read there. */
+  readonly text?: object;
+}
+
+const UNITS = "Amounts are decimal strings. A null means the value could not be read, never zero.";
+const AGE = "meta gives the block, the RPC, the Wall Street source and session, the time of the oldest Wall Street price used (equityAt) and the time of this answer (answeredAt).";
+const USD_SIZE = { type: "number", minimum: 10, maximum: 500_000 } as const;
+
+const TOOLS: readonly Tool[] = [
+  {
+    name: "get_stock_spreads",
+    description:
+      "Live net spreads for every tokenized stock on Robinhood Chain that is verified on chain to implement ERC-8056 uiMultiplier and has a live pool, " +
+      "each measured against the Wall Street price of one real share. " +
+      "Every figure is net of the pool fee, the price impact of usdSize and gas, and token amounts are converted to real shares with uiMultiplier. " +
+      "That is the difference from a raw DEX price, which includes none of it. " +
+      "netSpreadBps is the net price per share against Wall Street: negative is cheaper on chain, positive is dearer. " +
+      "roundTripUsd is what is left after buying and selling straight back on chain. " +
+      "verdict is PROFITABLE only when the net price is below Wall Street and the round trip ends above zero, MARGINAL when only the first holds, " +
+      "NOT_PROFITABLE when the net price is not below Wall Street, and UNPRICED when there is no usable Wall Street price. " +
+      "Sorted best discount first. unquoted lists stocks that no executable pool could fill at this size. " +
+      `${UNITS} ${AGE}`,
+    inputSchema: (tickers) => ({
+      properties: {
+        symbols: {
+          type: "array",
+          description: "Only these stocks. Leave out for all of them.",
+          items: { type: "string", ...(tickers ? { enum: tickers } : {}) },
+          minItems: 1,
+          uniqueItems: true,
+        },
+        usdSize: { ...USD_SIZE, default: 2500, description: "Size of the buy in US dollars. Price impact depends on it." },
+      },
+    }),
+    async run(ctx, args) {
+      only(args, ["symbols", "usdSize"]);
+      const symbols = args.symbols ?? null;
+      if (symbols !== null && !(Array.isArray(symbols) && symbols.length > 0 && symbols.every((s) => typeof s === "string"))) {
+        throw new ApiError("BAD_PARAM", "symbols must be a non-empty array of ticker strings");
+      }
+      const usdSizeE6 = args.usdSize === undefined ? DEFAULT_SIZE_E6 : usdSize(args.usdSize);
+      const data = await spreads(ctx, { usdSizeE6, symbols });
+      // A token's symbol is free text chosen by whoever deployed it. Text that
+      // is not a ticker never has a price, and is not handed to an agent to read.
+      const shown = (row: { symbol: string }) => isTicker(row.symbol);
+      return { data: { ...data, stocks: data.stocks.filter(shown), unquoted: data.unquoted.filter(shown) } };
+    },
+  },
+  {
+    name: "compare_stock_routes",
+    description:
+      "Every live pool for one Robinhood Chain stock at one exact size, ranked by net execution price, best first. " +
+      "Net means after the pool fee, the price impact of this size and gas. Use it to pick where to trade, or to see what a size costs. " +
+      "Each pool has its fee tier, quoted output, gas, minAmountOut for the slippage given, and routerCall: the KizuiRouter function and its " +
+      "arguments in order, in raw units, for exactly what was quoted. routerCall is null for a pool the router cannot execute, which is listed for comparison only. " +
+      "netSpreadBps is against Wall Street: for a buy negative is good, for a sell positive is good. " +
+      "Nothing is signed or sent, and the quote is only good until deadline. " +
+      `${UNITS} ${AGE}`,
+    inputSchema: () => ({
+      properties: {
+        symbol: { type: "string", description: "Ticker, one of the symbols get_stock_spreads lists." },
+        usdSize: { ...USD_SIZE, description: "Size of the trade in US dollars. A sell is sized at the Wall Street price." },
+        side: { type: "string", enum: ["buy", "sell"], default: "buy" },
+        slippageBps: {
+          type: "integer",
+          minimum: 1,
+          maximum: 1000,
+          default: 50,
+          description: "How far below the quote minAmountOut may be, in basis points.",
+        },
+      },
+      required: ["symbol", "usdSize"],
+    }),
+    async run(ctx, args) {
+      only(args, ["symbol", "usdSize", "side", "slippageBps"]);
+      const symbol = ticker(args.symbol);
+      const side = args.side ?? "buy";
+      if (side !== "buy" && side !== "sell") throw new ApiError("BAD_PARAM", "side must be buy or sell");
+      const slippageBps = BigInt(wholeNumber("slippageBps", args.slippageBps, 1, 1000, 50));
+      return { data: await routeQuote(ctx, { symbol, usdSizeE6: usdSize(args.usdSize), side, slippageBps }) };
+    },
+  },
+  {
+    name: "get_spread_history",
+    description:
+      "How often one Robinhood Chain stock has actually been worth buying against Wall Street. " +
+      "Use it to decide whether a gap seen now is a pattern or a blip: a discount that shows up in many snapshots, or holds for a long run, can be planned around; " +
+      "one that shows up once probably cannot. " +
+      "Built from stored snapshots of a 2500 USD buy, taken every five minutes, each net of the pool fee, price impact and gas. " +
+      "profitableSnapshots out of totalSnapshots is how often it was PROFITABLE. Judge it by totalSnapshots: few snapshots prove little. " +
+      "bestNetSpreadBps is the lowest net spread seen; negative is cheaper than Wall Street. " +
+      "longestProfitableRunMinutes is the time from the first to the last snapshot of the longest unbroken PROFITABLE run: " +
+      "0 means it was seen in one snapshot only, null means never. A missing snapshot ends a run. " +
+      "The series itself is in structuredContent: readings every five minutes for the last seven days, hourly before that. " +
+      `${UNITS} ${AGE} Here they describe the newest snapshot.`,
+    inputSchema: () => ({
+      properties: {
+        symbol: { type: "string", description: "Ticker, for example one get_stock_spreads lists." },
+        days: { type: "integer", minimum: 1, maximum: 30, default: 7, description: "How far back to look." },
+      },
+      required: ["symbol"],
+    }),
+    async run(ctx, args) {
+      only(args, ["symbol", "days"]);
+      const symbol = ticker(args.symbol);
+      const { summary, readings, hourly, ...about } = await history(ctx, { symbol, days: wholeNumber("days", args.days, 1, 30, 7) });
+      const { snapshots: totalSnapshots, profitableSnapshots, bestNetSpreadBps, longestProfitableRunMinutes } = summary;
+      const head = { ...about, totalSnapshots, profitableSnapshots, bestNetSpreadBps, longestProfitableRunMinutes };
+      return {
+        data: { ...head, readings, hourly },
+        text: { ...head, series: "in structuredContent, as readings and hourly" },
+      };
+    },
+  },
+];
+
+function only(args: Args, known: readonly string[]): void {
+  const extra = Object.keys(args).find((k) => !known.includes(k));
+  if (extra !== undefined) {
+    throw new ApiError("BAD_PARAM", `unknown argument ${JSON.stringify(extra.slice(0, 40))}; expected ${known.join(", ")}`);
+  }
+}
+
+function ticker(value: unknown): string {
+  if (typeof value !== "string") throw new ApiError("BAD_PARAM", "symbol is required and must be a string");
+  return value;
+}
+
+function usdSize(value: unknown): bigint {
+  // String() gives back the decimal the caller wrote, so the amount is exact from here on.
+  return parseUsdSize(typeof value === "number" ? String(value) : "");
+}
+
+function wholeNumber(name: string, value: unknown, min: number, max: number, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new ApiError("BAD_PARAM", `${name} must be a whole number from ${min} to ${max}`);
+  }
+  return value;
+}
+
+/** Runs a tool and shapes its answer. Throws ApiError for a bad call. */
+async function callTool(ctx: ApiContext, name: unknown, args: unknown) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) {
+    const given = typeof name === "string" ? JSON.stringify(name.slice(0, 80)) : "none given";
+    throw new ApiError("BAD_PARAM", `unknown tool: ${given}. Tools: ${TOOLS.map((t) => t.name).join(", ")}`);
+  }
+  if (args !== undefined && !isObject(args)) throw new ApiError("BAD_PARAM", "arguments must be an object");
+  const { data, text } = await tool.run(ctx, args ?? {});
+  const meta = { ...metaJson(ctx), answeredAt: new Date().toISOString() };
+  return {
+    content: [{ type: "text", text: JSON.stringify({ ...(text ?? data), meta }) }],
+    structuredContent: { ...data, meta },
+    isError: false,
+  };
+}
+
+async function listTools(ctx: ApiContext) {
+  let tickers: string[] | null = null;
+  try {
+    const { stocks } = await liveStocks(ctx);
+    tickers = [...new Set(stocks.map((s) => s.symbol).filter(isTicker))].sort();
+  } catch (err) {
+    // The tools are still what they are. Only the list of symbols is missing.
+    report(`${ROUTE} tools/list`, err);
+  }
+  return TOOLS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: { type: "object", ...t.inputSchema(tickers?.length ? tickers : null), additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// JSON-RPC
+// ---------------------------------------------------------------------------
+
+type Id = string | number | null;
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return Response.json(body, { status, headers: { "cache-control": NO_STORE, ...headers } });
+}
+
+const rpcResult = (id: Id, result: unknown) => json({ jsonrpc: "2.0", id, result });
+
+function rpcError(id: Id, code: number, message: string, status = 200, data?: object, headers?: Record<string, string>): Response {
+  return json({ jsonrpc: "2.0", id, error: { code, message, ...(data ? { data } : {}) } }, status, headers);
+}
+
+function rpcCode(err: ApiError): number {
+  switch (err.code) {
+    case "BAD_PARAM":
+    case "BAD_SIZE":
+    case "UNKNOWN_SYMBOL":
+      return INVALID_PARAMS;
+    case "RATE_LIMITED":
+      return RATE_LIMITED;
+    default:
+      return INTERNAL;
+  }
+}
+
+/** For a failure before the message was read, so there is no id to answer to. */
+const refuse = (err: ApiError, headers?: Record<string, string>) =>
+  rpcError(null, rpcCode(err), err.message, STATUS[err.code], { code: err.code }, headers);
+
+async function answer(request: Request, ctx: ApiContext): Promise<Response> {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (mediaType !== "application/json") {
+    return rpcError(null, INVALID_REQUEST, "Content-Type must be application/json", 415);
+  }
+  let message: unknown;
+  try {
+    message = JSON.parse(await request.text());
+  } catch {
+    return rpcError(null, PARSE_ERROR, "the body is not valid JSON", 400);
+  }
+  // A batch would fit any number of calls into one rate-limited request.
+  if (Array.isArray(message)) return rpcError(null, INVALID_REQUEST, "batches are not supported, send one message per request", 400);
+  if (!isObject(message)) return rpcError(null, INVALID_REQUEST, "the body must be a JSON-RPC 2.0 request object", 400);
+  if (!("jsonrpc" in message) && "name" in message) return answerDirect(ctx, message);
+
+  const { id = null, method, params } = message;
+  if (id !== null && typeof id !== "string" && typeof id !== "number") {
+    return rpcError(null, INVALID_REQUEST, "id must be a string or a number", 400);
+  }
+  if (message.jsonrpc !== "2.0" || typeof method !== "string") {
+    return rpcError(id, INVALID_REQUEST, 'expected jsonrpc "2.0" and a method', 400);
+  }
+  const version = request.headers.get("mcp-protocol-version");
+  if (version !== null && method !== "initialize" && !PROTOCOL_VERSIONS.includes(version)) {
+    return rpcError(id, INVALID_REQUEST, `unsupported protocol version; send initialize. Supported: ${PROTOCOL_VERSIONS.join(", ")}`, 400);
+  }
+  // A message without an id is a notification. It gets no answer, not even an error.
+  if (!("id" in message)) return new Response(null, { status: 202, headers: { "cache-control": NO_STORE } });
+  if (params !== undefined && !isObject(params)) return rpcError(id, INVALID_PARAMS, "params must be an object");
+
+  switch (method) {
+    case "initialize": {
+      const asked = params?.protocolVersion;
+      const protocolVersion = typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0];
+      return rpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: SERVER_INFO });
+    }
+    case "ping":
+      return rpcResult(id, {});
+    case "tools/list":
+      return rpcResult(id, { tools: await listTools(ctx) });
+    case "tools/call":
+      try {
+        return rpcResult(id, await callTool(ctx, params?.name, params?.arguments));
+      } catch (err) {
+        const known = report(`${ROUTE} tools/call`, err);
+        return rpcError(id, rpcCode(known), known.message, 200, { code: known.code });
+      }
+    default:
+      return rpcError(id, METHOD_NOT_FOUND, `method not found: ${method.slice(0, 80)}`);
+  }
+}
+
+/** A plain { name, arguments } body: the same tool result, without the JSON-RPC envelope. */
+async function answerDirect(ctx: ApiContext, body: Record<string, unknown>): Promise<Response> {
+  try {
+    return json(await callTool(ctx, body.name, body.arguments));
+  } catch (err) {
+    const { code, message } = report(`${ROUTE} direct call`, err);
+    return json(
+      { content: [{ type: "text", text: `${code}: ${message}` }], structuredContent: { error: { code, message } }, isError: true },
+      STATUS[code],
+    );
+  }
+}
+
+export const mcpPost = (request: Request) => serve(request, (ctx) => answer(request, ctx), refuse);
+
+export const mcpManifest = (request: Request) =>
+  serve(
+    request,
+    async () => {
+      // A protocol client opening an event stream, which this server does not offer.
+      if (/text\/event-stream/i.test(request.headers.get("accept") ?? "")) {
+        return rpcError(null, INVALID_REQUEST, "no event stream here, use POST", 405, undefined, { allow: "POST" });
+      }
+      return json({ ...SERVER_INFO, tools: TOOLS.map(({ name, description }) => ({ name, description })) });
+    },
+    refuse,
+  );

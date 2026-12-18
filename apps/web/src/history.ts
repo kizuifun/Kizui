@@ -33,6 +33,11 @@ export interface HistorySummary {
   readonly bestNetSpreadBps: bigint | null;
   /** Longest unbroken run, counted in snapshots. */
   readonly longestProfitableRun: bigint;
+  /**
+   * From the first to the last snapshot of that run, by the five-minute
+   * schedule. 0 for a run of one, null when there was none.
+   */
+  readonly longestProfitableRunMinutes: bigint | null;
 }
 
 /** One stored reading as a segment. */
@@ -71,5 +76,7 @@ export function summarizeHistory(segments: readonly HistorySegment[]): HistorySu
     open = s.first_run === s.reading_count ? carried + s.first_run : s.last_run;
     previousEnd = s.last_at;
   }
-  return { readings, profitable, bestNetSpreadBps: best, longestProfitableRun: longest };
+  // A skipped snapshot ends a run, so the snapshots in one are exactly one interval apart.
+  const minutes = longest === 0n ? null : (longest - 1n) * BigInt(SNAPSHOT_INTERVAL_SECONDS / 60);
+  return { readings, profitable, bestNetSpreadBps: best, longestProfitableRun: longest, longestProfitableRunMinutes: minutes };
 }

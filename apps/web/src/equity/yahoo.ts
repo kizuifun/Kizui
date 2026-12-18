@@ -1,12 +1,10 @@
 import { parseFixed, type MarketSession } from "@kizui/sdk";
-import { EquityUnavailableError, type EquityQuote, type EquitySource } from "./types.ts";
+import { EquityUnavailableError, isTicker, type EquityQuote, type EquitySource } from "./types.ts";
 
 const ENDPOINT = "https://query1.finance.yahoo.com/v7/finance/spark";
 const TIMEOUT_MS = 8_000;
 /** The endpoint refuses more. */
 const SYMBOLS_PER_REQUEST = 20;
-/** On-chain symbols are free text. Only ones shaped like a US ticker are sent to the provider. */
-const TICKER = /^[A-Z]{1,5}(?:[.-][A-Z]{1,2})?$/;
 
 const toYahoo = (symbol: string) => symbol.replace(".", "-");
 
@@ -15,7 +13,7 @@ export function createYahooSource(): EquitySource {
   return {
     name: "yahoo",
     async fetchQuotes(symbols) {
-      const bySent = new Map(symbols.filter((s) => TICKER.test(s)).map((s) => [toYahoo(s), s]));
+      const bySent = new Map(symbols.filter(isTicker).map((s) => [toYahoo(s), s]));
       const sent = [...bySent.keys()];
       const batches: string[][] = [];
       for (let i = 0; i < sent.length; i += SYMBOLS_PER_REQUEST) batches.push(sent.slice(i, i + SYMBOLS_PER_REQUEST));

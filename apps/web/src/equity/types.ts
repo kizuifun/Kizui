@@ -25,3 +25,8 @@ export class EquityUnavailableError extends Error {
     this.name = "EquityUnavailableError";
   }
 }
+
+/** On-chain symbols are free text, set by whoever deployed the token. This is the shape of a US ticker. */
+export function isTicker(symbol: string): boolean {
+  return /^[A-Z]{1,5}(?:[.-][A-Z]{1,2})?$/.test(symbol);
+}

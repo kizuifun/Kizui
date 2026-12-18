@@ -23,6 +23,11 @@ describe("summarizeHistory", () => {
     expect([s.profitable, s.longestProfitableRun]).toEqual([profitable, run]);
   });
 
+  it("gives the longest run in minutes, from its first snapshot to its last", () => {
+    const minutes = (pattern: string) => summarizeHistory(readings(pattern)).longestProfitableRunMinutes;
+    expect([minutes("nn"), minutes("nPn"), minutes("PPPnP")]).toEqual([null, 0n, 10n]);
+  });
+
   it("has no best spread when nothing was read", () => {
     expect(summarizeHistory([]).bestNetSpreadBps).toBeNull();
     expect(summarizeHistory(readings("nP")).bestNetSpreadBps).toBe(-5n);

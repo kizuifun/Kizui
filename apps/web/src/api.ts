@@ -6,7 +6,7 @@ import { describeError, parseRpcUrls, rpcLabel } from "./rpc.ts";
 
 export const NO_STORE = "private, no-cache, no-store, must-revalidate";
 
-const STATUS = {
+export const STATUS = {
   RPC_UNAVAILABLE: 503,
   EQUITY_UNAVAILABLE: 503,
   UNKNOWN_SYMBOL: 404,
@@ -51,6 +51,12 @@ export interface ApiContext {
   readonly sql: Db;
   readonly client: KizuiClient;
   readonly meta: ApiMeta;
+  readonly started: number;
+}
+
+/** The provenance every answer carries. */
+export function metaJson({ meta, started }: ApiContext) {
+  return { ...meta, blockNumber: meta.blockNumber?.toString() ?? null, tookMs: Date.now() - started };
 }
 
 export function setChainMeta(meta: ApiMeta, from: { readonly blockNumber: bigint; readonly rpcUrls: readonly string[] }): void {
@@ -100,60 +106,77 @@ function toApiError(err: unknown): ApiError {
   return new ApiError("INTERNAL", "something went wrong");
 }
 
-function failure(err: ApiError, headers: Record<string, string> = {}): Response {
-  return Response.json(
+/** Turns any error into one a caller may see, and logs it when it was not raised on purpose. */
+export function report(where: string, err: unknown): ApiError {
+  const known = toApiError(err);
+  if (known !== err) console.error(`${where}: ${describeError(err)}`);
+  return known;
+}
+
+type Failure = (err: ApiError, headers?: Record<string, string>) => Response;
+
+const failure: Failure = (err, headers = {}) =>
+  Response.json(
     { ok: false, error: { code: err.code, message: err.message } },
     { status: STATUS[err.code], headers: { "cache-control": NO_STORE, ...headers } },
   );
-}
 
 /**
- * Wraps every /api handler: rate limit first, then the handler, then the
- * envelope and the audit row. A handler returns its data or throws.
+ * Runs every /api request: rate limit first, then `handle`, then the audit
+ * row. `fail` shapes a refusal or an error that `handle` let through.
  */
-export function apiRoute(handler: (ctx: ApiContext) => Promise<unknown>): (request: Request) => Promise<Response> {
-  return async (request) => {
-    const started = Date.now();
-    const url = new URL(request.url);
+export async function serve(request: Request, handle: (ctx: ApiContext) => Promise<Response>, fail: Failure = failure): Promise<Response> {
+  const started = Date.now();
+  const url = new URL(request.url);
+  let env: ApiEnv;
+  let sql: Db;
+  let waitUntil: (work: Promise<unknown>) => void;
+  try {
     const cloudflare = getCloudflareContext();
-    const env = cloudflare.env as unknown as ApiEnv;
-    const sql = openDb(env.DB);
-    const meta: ApiMeta = { blockNumber: null, rpc: null, equitySource: null, equitySession: null, equityAt: null };
-    let keyPrefix: string | null = null;
+    env = cloudflare.env as unknown as ApiEnv;
+    waitUntil = (work) => cloudflare.ctx.waitUntil(work);
+    sql = openDb(env.DB);
+  } catch (err) {
+    return fail(report(url.pathname, err));
+  }
+  const meta: ApiMeta = { blockNumber: null, rpc: null, equitySource: null, equitySession: null, equityAt: null };
+  let keyPrefix: string | null = null;
 
-    let response: Response;
-    try {
-      const admission = await admit(sql, request);
-      keyPrefix = admission.keyPrefix;
-      if (admission.allowed) {
-        // Someone is waiting, so a busy RPC is reported in seconds instead of waited out.
-        const client = createKizuiClient({ rpcUrls: parseRpcUrls(env.RPC_URLS), transientPausesMs: [1_000] });
-        const data = await handler({ params: url.searchParams, env, sql, client, meta });
-        response = Response.json(
-          { ok: true, data, meta: { ...meta, blockNumber: meta.blockNumber?.toString() ?? null, tookMs: Date.now() - started } },
-          { headers: { "cache-control": NO_STORE } },
-        );
-      } else {
-        response = failure(new ApiError("RATE_LIMITED", "too many requests, try again shortly"), {
-          "retry-after": String(admission.retryAfter),
-        });
-      }
-    } catch (err) {
-      const known = toApiError(err);
-      if (known !== err) console.error(`${url.pathname}: ${describeError(err)}`);
-      response = failure(known);
+  let response: Response;
+  try {
+    const admission = await admit(sql, request);
+    keyPrefix = admission.keyPrefix;
+    if (admission.allowed) {
+      // Someone is waiting, so a busy RPC is reported in seconds instead of waited out.
+      const client = createKizuiClient({ rpcUrls: parseRpcUrls(env.RPC_URLS), transientPausesMs: [1_000] });
+      response = await handle({ params: url.searchParams, env, sql, client, meta, started });
+    } else {
+      response = fail(new ApiError("RATE_LIMITED", "too many requests, try again shortly"), {
+        "retry-after": String(admission.retryAfter),
+      });
     }
+  } catch (err) {
+    response = fail(report(url.pathname, err));
+  }
 
-    const audit = writeAudit(sql, {
-      route: url.pathname,
-      status: response.status,
-      key_prefix: keyPrefix,
-      duration_ms: Date.now() - started,
-      block_number: meta.blockNumber,
-    })
-      .catch((err: unknown) => console.error(`audit: ${describeError(err)}`))
-      .finally(() => sql.end({ timeout: 5 }));
-    cloudflare.ctx.waitUntil(audit);
-    return response;
-  };
+  const audit = writeAudit(sql, {
+    route: url.pathname,
+    status: response.status,
+    key_prefix: keyPrefix,
+    duration_ms: Date.now() - started,
+    block_number: meta.blockNumber,
+  })
+    .catch((err: unknown) => console.error(`audit: ${describeError(err)}`))
+    .finally(() => sql.end({ timeout: 5 }));
+  waitUntil(audit);
+  return response;
+}
+
+/** A GET route in the REST envelope. The handler returns its data or throws. */
+export function apiRoute(handler: (ctx: ApiContext) => Promise<unknown>): (request: Request) => Promise<Response> {
+  return (request) =>
+    serve(request, async (ctx) => {
+      const data = await handler(ctx);
+      return Response.json({ ok: true, data, meta: metaJson(ctx) }, { headers: { "cache-control": NO_STORE } });
+    });
 }
