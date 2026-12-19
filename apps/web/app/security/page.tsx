@@ -26,7 +26,7 @@ export default function SecurityPage() {
             <strong>No upgrade path.</strong> There is no proxy. The code that is deployed is the code that stays.
           </li>
           <li>
-            <strong>No move without you.</strong> Connecting a wallet shares your address and nothing else. This site never asks for a key or a recovery phrase.
+            <strong>No move without you.</strong> Connecting a wallet shares your address and asks you to sign a message, which costs nothing and lets nobody spend anything. This site never asks for a key or a recovery phrase.
           </li>
         </ul>
 

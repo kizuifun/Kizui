@@ -9,7 +9,7 @@ import {
 } from "@kizui/sdk";
 import { getUniverse, saveSnapshot, type Db, type NewQuote, type SkippedQuote } from "../../web/src/db.ts";
 import { loadWallStreet, type EquitySource } from "../../web/src/equity/index.ts";
-import { quoteUniverse } from "../../web/src/market.ts";
+import { DEFAULT_SIZE_E6, describeSpreads, quoteUniverse } from "../../web/src/market.ts";
 import { describeError, rpcLabel } from "../../web/src/rpc.ts";
 
 function toRow(q: StockBuyQuote): NewQuote {
@@ -81,6 +81,7 @@ export async function takeSnapshot(sql: Db, client: KizuiClient, source: EquityS
     quotes: result.quotes.map(toRow),
     pools: discovery.pools,
     scannedTo: discovery.scannedTo,
+    spreads: describeSpreads(result, DEFAULT_SIZE_E6, discovery.pools.length),
   });
   return {
     id: saved.id,

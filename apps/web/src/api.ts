@@ -1,8 +1,10 @@
-import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { createKizuiClient, formatFixed, isRpcFailure, type KizuiClient, type MarketSession } from "@kizui/sdk";
-import { authenticateApiKey, countRequest, openDb, writeAudit, type Db } from "./db.ts";
+import { createKizuiClient, isRpcFailure, type KizuiClient, type MarketSession } from "@kizui/sdk";
+import { bindings } from "./bindings.ts";
+import { authenticateApiKey, countRequest, openDb, writeAudit, type Db, type NewestSnapshot } from "./db.ts";
 import { EquityUnavailableError } from "./equity/index.ts";
 import { describeError, parseRpcUrls, rpcLabel } from "./rpc.ts";
+
+export { decimal } from "./decimal.ts";
 
 export const NO_STORE = "private, no-cache, no-store, must-revalidate";
 
@@ -38,6 +40,8 @@ export interface ApiEnv {
 
 /** Where the figures in a response came from. Handlers fill in what applies; the rest stays null. */
 export interface ApiMeta {
+  /** When the stored snapshot that answers was taken. null when the chain was read for this answer. */
+  takenAt: string | null;
   blockNumber: bigint | null;
   rpc: string | null;
   equitySource: string | null;
@@ -64,9 +68,22 @@ export function setChainMeta(meta: ApiMeta, from: { readonly blockNumber: bigint
   meta.rpc = rpcLabel(from.rpcUrls);
 }
 
-/** A fixed-point value as a plain decimal string; null stays null. */
-export function decimal(value: bigint | null, decimals: number): string | null {
-  return value === null ? null : formatFixed(value, decimals, { grouping: false });
+export function setSnapshotMeta(meta: ApiMeta, from: Omit<NewestSnapshot, "id" | "age_seconds">): void {
+  meta.takenAt = from.taken_at.toISOString();
+  meta.blockNumber = from.block_number;
+  meta.rpc = from.rpc_url;
+  meta.equitySource = from.equity_source;
+  meta.equitySession = from.equity_session;
+  meta.equityAt = from.equity_at.toISOString();
+}
+
+/** Data that is JSON already, to be sent as it is. */
+export class JsonText {
+  readonly text: string;
+
+  constructor(text: string) {
+    this.text = text;
+  }
 }
 
 const WINDOW_MS = 60_000;
@@ -132,14 +149,14 @@ export async function serve(request: Request, handle: (ctx: ApiContext) => Promi
   let sql: Db;
   let waitUntil: (work: Promise<unknown>) => void;
   try {
-    const cloudflare = getCloudflareContext();
-    env = cloudflare.env as unknown as ApiEnv;
+    const cloudflare = bindings();
+    env = cloudflare.env as ApiEnv;
     waitUntil = (work) => cloudflare.ctx.waitUntil(work);
     sql = openDb(env.DB);
   } catch (err) {
     return fail(report(url.pathname, err));
   }
-  const meta: ApiMeta = { blockNumber: null, rpc: null, equitySource: null, equitySession: null, equityAt: null };
+  const meta: ApiMeta = { takenAt: null, blockNumber: null, rpc: null, equitySource: null, equitySession: null, equityAt: null };
   let keyPrefix: string | null = null;
 
   let response: Response;
@@ -172,11 +189,14 @@ export async function serve(request: Request, handle: (ctx: ApiContext) => Promi
   return response;
 }
 
-/** A GET route in the REST envelope. The handler returns its data or throws. */
+/** A GET route in the REST envelope. The handler returns its data, or the JSON of it, or throws. */
 export function apiRoute(handler: (ctx: ApiContext) => Promise<unknown>): (request: Request) => Promise<Response> {
   return (request) =>
     serve(request, async (ctx) => {
       const data = await handler(ctx);
-      return Response.json({ ok: true, data, meta: metaJson(ctx) }, { headers: { "cache-control": NO_STORE } });
+      const json = data instanceof JsonText ? data.text : JSON.stringify(data);
+      return new Response(`{"ok":true,"data":${json},"meta":${JSON.stringify(metaJson(ctx))}}`, {
+        headers: { "content-type": "application/json", "cache-control": NO_STORE },
+      });
     });
 }

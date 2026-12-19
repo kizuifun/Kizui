@@ -6,11 +6,13 @@ import {
   custom,
   getAddress,
   parseEventLogs,
+  verifyMessage,
   WaitForTransactionReceiptTimeoutError,
   type Address,
   type Hash,
   type PublicClient,
 } from "viem";
+import { createSiweMessage, generateSiweNonce } from "viem/siwe";
 import { erc20Abi, kizuiRouterAbi } from "./abis.js";
 import { robinhoodChain } from "./chain.js";
 import { robinhoodViemChain } from "./client.js";
@@ -143,6 +145,51 @@ export async function switchToRobinhoodChain(provider: WalletProvider): Promise<
 
 const reader = (provider: WalletProvider): PublicClient =>
   createPublicClient({ chain: robinhoodViemChain, transport: custom(provider as Parameters<typeof custom>[0]), pollingInterval: POLL_MS });
+
+/**
+ * Asks the owner to sign that the account is theirs (EIP-4361), and checks the
+ * signature. It sends nothing and allows nothing to be spent. Throws TradeError.
+ */
+export async function signIn({
+  provider,
+  account,
+  origin,
+  statement,
+  expiresAt,
+}: {
+  readonly provider: WalletProvider;
+  readonly account: Address;
+  /** The page that asks. A wallet warns its owner if this is not the page they are on. */
+  readonly origin: string;
+  readonly statement: string;
+  readonly expiresAt: Date;
+}): Promise<void> {
+  const address = getAddress(account);
+  const message = createSiweMessage({
+    address,
+    chainId: robinhoodChain.chainId,
+    domain: new URL(origin).host,
+    uri: origin,
+    version: "1",
+    nonce: generateSiweNonce(),
+    issuedAt: new Date(),
+    expirationTime: expiresAt,
+    statement,
+  });
+  let signature: Hash;
+  try {
+    const wallet = createWalletClient({ account: address, transport: custom(provider as Parameters<typeof custom>[0], { retryCount: 0 }) });
+    signature = await wallet.signMessage({ message });
+  } catch (err) {
+    if (isRejection(err)) throw new TradeError("REJECTED", "You declined the signature, so the wallet is not connected.");
+    throw explain(err);
+  }
+  const genuine =
+    (await verifyMessage({ address, message, signature }).catch(() => false)) ||
+    // A wallet that is a contract has no key of its own, so the chain is asked.
+    (await reader(provider).verifyMessage({ address, message, signature }).catch(() => false));
+  if (!genuine) throw new TradeError("WALLET", "The signature is not from this account, so the wallet is not connected.");
+}
 
 /** What an account holds of a token; of ETH when `token` is null. The wallet must be on Robinhood Chain. */
 export async function readHolding(provider: WalletProvider, account: Address, token: Address | null): Promise<Holding> {

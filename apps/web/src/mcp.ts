@@ -2,7 +2,6 @@ import pkg from "../package.json" with { type: "json" };
 import { ApiError, metaJson, NO_STORE, report, serve, STATUS, type ApiContext } from "./api.ts";
 import { isTicker } from "./equity/index.ts";
 import { history, parseUsdSize, routeQuote, spreads } from "./handlers.ts";
-import { liveStocks } from "./live.ts";
 import { DEFAULT_SIZE_E6 } from "./market.ts";
 
 /*
@@ -56,7 +55,7 @@ const TOOLS: readonly Tool[] = [
   {
     name: "get_stock_spreads",
     description:
-      "Live net spreads for every tokenized stock on Robinhood Chain that is verified on chain to implement ERC-8056 uiMultiplier and has a live pool, " +
+      "Net spreads for every tokenized stock on Robinhood Chain that is verified on chain to implement ERC-8056 uiMultiplier and has a live pool, " +
       "each measured against the Wall Street price of one real share. " +
       "Every figure is net of the pool fee, the price impact of usdSize and gas, and token amounts are converted to real shares with uiMultiplier. " +
       "That is the difference from a raw DEX price, which includes none of it. " +
@@ -65,6 +64,7 @@ const TOOLS: readonly Tool[] = [
       "verdict is PROFITABLE only when the net price is below Wall Street and the round trip ends above zero, MARGINAL when only the first holds, " +
       "NOT_PROFITABLE when the net price is not below Wall Street, and UNPRICED when there is no usable Wall Street price. " +
       "Sorted best discount first. medianSwapGasUsd is the gas of one swap, the middle value over all stocks listed. unquoted lists stocks that no executable pool could fill at this size. " +
+      "All stocks at the default size come from a snapshot taken every five minutes, and meta.takenAt says when. With symbols or another usdSize the chain is read now and takenAt is null. " +
       `${UNITS} ${AGE}`,
     inputSchema: (tickers) => ({
       properties: {
@@ -205,8 +205,8 @@ async function callTool(ctx: ApiContext, name: unknown, args: unknown) {
 async function listTools(ctx: ApiContext) {
   let tickers: string[] | null = null;
   try {
-    const { stocks } = await liveStocks(ctx);
-    tickers = [...new Set(stocks.map((s) => s.symbol).filter(isTicker))].sort();
+    const { stocks, unquoted } = await spreads(ctx, { usdSizeE6: DEFAULT_SIZE_E6, symbols: null });
+    tickers = [...new Set([...stocks, ...unquoted].map((s) => s.symbol).filter(isTicker))].sort();
   } catch (err) {
     // The tools are still what they are. Only the list of symbols is missing.
     report(`${ROUTE} tools/list`, err);

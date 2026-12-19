@@ -1,13 +1,12 @@
-import { readNetworkStatus } from "@kizui/sdk";
 import { apiRoute, decimal, setChainMeta } from "../../../src/api.ts";
 import { getNewestSnapshot } from "../../../src/db.ts";
 import { EquityUnavailableError } from "../../../src/equity/index.ts";
-import { equitySession } from "../../../src/live.ts";
+import { equitySession, liveNetwork } from "../../../src/live.ts";
 
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute(async (ctx) => {
-  const network = await readNetworkStatus(ctx.client);
+  const network = await liveNetwork(ctx);
   setChainMeta(ctx.meta, network);
   const newest = await getNewestSnapshot(ctx.sql);
 

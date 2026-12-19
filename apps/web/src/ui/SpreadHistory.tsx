@@ -93,7 +93,7 @@ function Series({ symbol, days, onWiden }: { symbol: string; days: Days; onWiden
           ]}
         />
         <p className="dim">Each snapshot is for buying {usd(data.usdSize)}. A missing snapshot ends a run.</p>
-        <AsOf from={history} newest />
+        <AsOf from={history} />
       </div>
     );
   }

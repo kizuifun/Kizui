@@ -7,7 +7,6 @@
   --bar: 32px;
   --head: 64px;
   --edge: 24px;
-  --hw: 640px;
   /* Everything stands in one column, 72rem wide, between the two guides. */
   --gutter: max(var(--edge), calc(50% - 36rem + var(--edge)));
 }
@@ -310,41 +309,39 @@ h1 .stock-logo { --logo: clamp(36px, 6vw, 60px); }
 .board-reader .btn { padding: 0 var(--s-2); }
 .board-section > .as-of { margin-top: var(--s-2); text-align: center; }
 
-#ring { position: relative; height: 100vh; height: 100svh; min-height: 420px; overflow: hidden; border-top: 1px solid var(--line); }
-.stage { position: absolute; inset: 0; perspective: 1200px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+#ring { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s-3); padding: var(--s-12) var(--gutter) var(--s-8); border-top: 1px solid var(--line); text-align: center; }
+#ring > h2 { font-size: clamp(32px, 5vw, 48px); letter-spacing: -.035em; }
+#ring .lightbox { text-align: left; }
+.ring-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: var(--s-2); text-align: left; }
+.ring-tools select { min-width: 168px; }
+.ring-note { max-width: 560px; font-size: 14px; }
+.stage { position: relative; width: 100%; height: clamp(420px, 100vh - 112px, 820px); height: clamp(420px, 100svh - 112px, 820px); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .stage:active { cursor: grabbing; }
-#world { position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform-style: preserve-3d; }
-#orb { position: absolute; top: 0; left: 0; transform-style: preserve-3d; }
-/* A script writes this transform every frame. Centre it with the margin and the inner span only. */
-#ring .ring-words {
-  position: absolute; top: 0; left: 0; width: var(--hw); margin-left: calc(var(--hw) / -2);
-  transform-origin: 50% 0; text-align: center; pointer-events: none;
-  font-size: clamp(34px, 4.6vw, 52px); letter-spacing: -.04em;
-}
-#ring .ring-words > span { display: block; width: fit-content; margin: 0 auto; transform: translateY(-50%); }
+.ball { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 36% 28%, var(--bg), var(--panel) 46%, var(--panel-2) 82%, var(--line)); box-shadow: var(--shadow); overflow: hidden; }
+.ball path { fill: none; stroke: var(--line); stroke-width: 1; }
+.orb { position: absolute; top: 50%; left: 50%; width: 0; height: 0; isolation: isolate; }
 
-.ring-title { display: none; }
-
+/* A script writes the transform, the opacity and the layer of each card every frame. */
 .card {
+  --cw: 40px; --ch: 40px;
   position: absolute; top: calc(var(--ch) / -2); left: calc(var(--cw) / -2); width: var(--cw); height: var(--ch); padding: 0;
-  --cw: 108px; --ch: 68px;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink);
-  transform-style: preserve-3d; cursor: pointer;
+  display: grid; align-content: center; justify-items: center; gap: 3px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); text-align: left; cursor: pointer;
 }
-.card.good { border-color: var(--good); }
-.card:hover { background: var(--panel-2); border-color: var(--forest-soft); }
-.card:focus-visible { outline: 2px solid var(--forest-soft); }
-/* Only the writing is hidden from behind. The fill stays, so a far card is a blank plate and not mirror writing. */
-.face { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 3px; padding: 0 8px; overflow: hidden; backface-visibility: hidden; }
+.card.away { pointer-events: none; }
+.card .ticker, .card .more { display: none; }
+.card .stock-logo { --logo: 26px; }
+.card.written { --cw: 128px; --ch: 78px; justify-items: start; padding: 0 10px; box-shadow: var(--shadow); }
+.card.written .ticker { display: block; }
+.card.written .more { display: grid; justify-items: start; gap: 3px; }
+.card[data-good] { border-color: var(--good); }
+.card[data-front], .card:hover { border-color: var(--forest-soft); background: var(--panel-2); }
+.card:focus-visible { outline: 2px solid var(--forest-soft); outline-offset: 2px; }
 .ticker { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 17px/1.1 var(--display); letter-spacing: -.02em; }
-.face .with-logo { gap: 5px; }
-.face .stock-logo { --logo: 20px; }
-.face .num { justify-items: start; min-width: 0; font-size: 11px; line-height: 1.2; }
-.face .verdict { height: auto; padding: 0; gap: 4px; border: 0; background: none; font-size: 10px; }
-.face .verdict .sign { font-size: 11px; }
-.face .none { color: var(--ink-dim); font: 400 10px/1.2 var(--mono); }
-.ring-note { position: absolute; left: var(--gutter); bottom: var(--s-3); z-index: 1; display: grid; gap: 4px; max-width: min(420px, calc(100% - 2 * var(--edge))); font-size: 13px; pointer-events: none; }
-.ring-note .panel { pointer-events: auto; }
+.card .with-logo { gap: 6px; }
+.card .num { justify-items: start; min-width: 0; font-size: 13px; line-height: 1.2; }
+.card .verdict { height: auto; padding: 0; gap: 4px; border: 0; background: none; font-size: 12px; }
+.card .none { color: var(--ink-dim); font: 400 12px/1.2 var(--mono); }
 
 .tape { --per: 4; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
 .tape ul { display: flex; margin: 0; padding: 0; list-style: none; transform: translateX(calc(var(--i, 0) * -100% / var(--per))); transition: transform var(--tape) cubic-bezier(.65, 0, .2, 1); }
@@ -404,8 +401,6 @@ h1 .stock-logo { --logo: clamp(36px, 6vw, 60px); }
   .table th, .table td { padding-right: 6px; }
 }
 @media (max-width: 768px) {
-  #ring .ring-words { visibility: hidden; }
-  .ring-title { display: block; padding: var(--s-6) var(--gutter) 0; text-align: center; }
   .sort-by { display: flex; align-items: end; gap: var(--s-1); }
   .addresses > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .board-section, .about > section, #tape, #steps { padding-block: var(--s-8); }
@@ -414,33 +409,28 @@ h1 .stock-logo { --logo: clamp(36px, 6vw, 60px); }
   /* The footer carries the block and these links on every page. */
   .header .block, .header .icon-link, .wallet-button .long { display: none; }
   .wallet-button { margin-left: auto; }
-  :root { --hw: min(84vw, 360px); --edge: 16px; }
+  :root { --edge: 16px; }
   .lightbox { width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
   .plot { height: 240px; }
   .plot, .chart .x { margin-left: 64px; }
-  #ring { height: 76svh; }
   .controls { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 380px) {
-  :root { --hw: min(88vw, 320px); }
   .bar { padding: 0 var(--s-1); }
   .header { gap: var(--s-1); }
   .menu summary { padding: 0 12px; }
   .tiles .secondary { display: none; }
 }
-@media (max-width: 640px), (orientation: landscape) and (max-height: 520px) {
-  /* The sphere is small here and the cards nearly touch. Any larger and they bury the headline. */
-  .card { --cw: 76px; --ch: 42px; }
-  .face { gap: 1px; padding: 0 4px; }
-  .face .ticker { font-size: 13px; line-height: 1; }
-  .face .with-logo { gap: 3px; }
-  .face .stock-logo { --logo: 14px; }
-  .face .num { font-size: 10px; line-height: 1.1; }
-  .face .verdict { gap: 2px; font-size: 8px; }
-  .face .verdict .sign { font-size: 9px; }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  #ring .ring-words { font-size: clamp(22px, 4vw, 34px); }
+@media (max-width: 640px) {
+  #ring { padding-block: var(--s-8); }
+  .stage { width: 100vw; height: min(108vw, 480px); }
+  /* Room for the ticker only. The figures are in the panel that a card opens. */
+  .card { --cw: 32px; --ch: 32px; }
+  .card .stock-logo { --logo: 20px; }
+  .card.written { --cw: 60px; --ch: 50px; justify-items: center; padding: 0 2px; }
+  .card.written .with-logo { display: grid; justify-items: center; gap: 3px; }
+  .card.written .ticker { font-size: 13px; }
+  .card.written .more { display: none; }
 }
 
 /* ------------------------------------------------------ reduced motion */

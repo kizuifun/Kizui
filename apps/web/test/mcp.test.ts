@@ -3,7 +3,6 @@ import { ApiError } from "../src/api.ts";
 import { countRequest, writeAudit } from "../src/db.ts";
 import { EquityUnavailableError } from "../src/equity/index.ts";
 import { history, routeQuote, spreads } from "../src/handlers.ts";
-import { liveStocks } from "../src/live.ts";
 import { mcpManifest, mcpPost } from "../src/mcp.ts";
 
 vi.mock("@opennextjs/cloudflare", () => ({
@@ -15,7 +14,6 @@ vi.mock("../src/db.ts", async (original) => ({
   countRequest: vi.fn(),
   writeAudit: vi.fn(async () => undefined),
 }));
-vi.mock("../src/live.ts", () => ({ liveStocks: vi.fn() }));
 vi.mock("../src/handlers.ts", async (original) => ({
   ...(await original<object>()),
   spreads: vi.fn(),
@@ -30,7 +28,6 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(countRequest).mockResolvedValue(1n);
   vi.mocked(writeAudit).mockResolvedValue(undefined);
-  vi.mocked(liveStocks).mockResolvedValue({ stocks: [{ symbol: "NVDA" }, { symbol: INJECTED }, { symbol: "AAPL" }] } as never);
   vi.mocked(spreads).mockImplementation(async (ctx) => {
     Object.assign(ctx.meta, { blockNumber: 7n, rpc: "rpc.example", equitySource: "s", equitySession: "REGULAR", equityAt: "t" });
     return { usdSize: "2500", profitableCount: 0, stocks: [{ symbol: "NVDA" }, { symbol: INJECTED }], unquoted: [{ symbol: INJECTED }] } as never;
@@ -108,7 +105,8 @@ describe("protocol", () => {
 });
 
 describe("tools/list", () => {
-  it("builds the symbols enum from the stocks discovered now, tickers only", async () => {
+  it("builds the symbols enum from every known stock, quoted or not, tickers only", async () => {
+    vi.mocked(spreads).mockResolvedValue({ stocks: [{ symbol: "NVDA" }, { symbol: INJECTED }], unquoted: [{ symbol: "AAPL" }, { symbol: INJECTED }] } as never);
     const { tools } = (await rpc("tools/list")).body.result;
     expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_stock_spreads", "compare_stock_routes", "get_spread_history"]);
     expect(tools[0].inputSchema.properties.symbols.items.enum).toEqual(["AAPL", "NVDA"]);
@@ -117,7 +115,7 @@ describe("tools/list", () => {
   });
 
   it("still lists the tools when the stocks cannot be read", async () => {
-    vi.mocked(liveStocks).mockRejectedValue(new Error("down"));
+    vi.mocked(spreads).mockRejectedValue(new Error("down"));
     const { tools } = (await rpc("tools/list")).body.result;
     expect(tools).toHaveLength(3);
     expect(tools[0].inputSchema.properties.symbols.items).toEqual({ type: "string" });

@@ -108,7 +108,7 @@ requests a minute.
 
 | Endpoint | Answers with | Parameters |
 | --- | --- | --- |
-| `GET /api/spreads` | Net figures for buying 2500 dollars of every stock, lowest net spread first | |
+| `GET /api/spreads` | Net figures for buying 2500 dollars of every stock, lowest net spread first, from the newest snapshot | |
 | `GET /api/route-quote` | Every live pool for one stock at your size, best net price first | `symbol`, `usdSize` from 10 to 500000, `side` (`buy` or `sell`), `slippageBps` (50 if left out) |
 | `GET /api/history` | Stored snapshots of one stock | `symbol`, `days` from 1 to 30 (7 if left out) |
 | `GET /api/pools` | Every pool Kizui knows | |
@@ -121,7 +121,8 @@ curl -sS "https://kizui.fun/api/route-quote?symbol=SPY&usdSize=2500&side=buy"
 
 A good answer is `{ "ok": true, "data": …, "meta": … }`. `meta` says which block was
 read, which RPC answered, and where the Wall Street price came from and when it was
-set. Amounts are decimal strings, so no digit is lost.
+set. `takenAt` is the time of the stored snapshot that answered, or null when the chain was
+read for this answer. Amounts are decimal strings, so no digit is lost.
 
 A failure is `{ "ok": false, "error": { "code": …, "message": … } }`, with one of
 `BAD_SIZE`, `BAD_PARAM`, `UNKNOWN_SYMBOL`, `RATE_LIMITED`, `RPC_UNAVAILABLE`,
@@ -272,8 +273,9 @@ Both Workers run on Cloudflare and reach Postgres through a Hyperdrive binding n
 [`apps/snapshotter/wrangler.jsonc`](apps/snapshotter/wrangler.jsonc).
 
 ```sh
-npm run deploy                                    # the website
+npm run migrate                                   # the database schema, first
 npm run deploy --workspace @kizui/snapshotter     # the snapshots
+npm run deploy                                    # the website
 ```
 
 Each Worker needs `RPC_URLS` as a secret, since the public RPC turns away requests
@@ -294,6 +296,7 @@ the new address in [`chain.ts`](packages/sdk/src/chain.ts).
   out of date by the next.
 - **The site never holds a key.** It can send a swap to your own wallet, which asks you
   first: once to approve exactly the amount of that trade, once for the swap.
+  Each time you connect, it also asks you to sign a message, which moves nothing.
   If you sign in with Google or by email, the wallet is made and kept by Privy, an
   outside company, and its key can be exported at any time.
 - **Wall Street prices come from an outside provider** and can be late. During the

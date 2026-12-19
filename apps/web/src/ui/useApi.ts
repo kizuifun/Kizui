@@ -114,7 +114,11 @@ export function firstAnswer(path: string): Promise<void> {
   return entryOf(path).answeredAt > 0 ? Promise.resolve() : load(path);
 }
 
-async function read(path: string): Promise<Answer<unknown>> {
+/** The host can cut a request off before its answer is complete. Such a request is sent again after each of these. */
+const CUT_OFF_PAUSES_MS = [700, 1_500, 3_000, 6_000];
+
+/** Asks once, and again if the answer was cut off, even after a status of 200. An answer of the API's own, good or bad, is final. */
+export async function read(path: string, pauses: readonly number[] = CUT_OFF_PAUSES_MS): Promise<Answer<unknown>> {
   const failed = (code: ApiCode | "UNREACHABLE", message: string) => ({ ...NOTHING, error: { code, message } });
   let res: Response;
   try {
@@ -129,7 +133,12 @@ async function read(path: string): Promise<Answer<unknown>> {
     if (body.ok) return { loading: false, data: body.data, meta: body.meta, error: null };
     return failed(body.error.code, sentence(body.error.message));
   } catch {
-    return failed("UNREACHABLE", `The server answered with HTTP ${res.status} and nothing readable.`);
+    const [pause, ...later] = pauses;
+    if ((res.ok || res.status >= 500) && pause !== undefined) {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      return read(path, later);
+    }
+    return failed("UNREACHABLE", `The server did not finish its answer (HTTP ${res.status}). Try again in a moment.`);
   }
 }
 

@@ -70,6 +70,9 @@ interface Price {
   readonly text: string | null;
 }
 
+type Known = Price & { readonly value: number; readonly text: string };
+const isKnown = (p: Price): p is Known => p.value !== null;
+
 export interface PricePoint {
   readonly at: string;
   readonly t: number;
@@ -88,11 +91,21 @@ export function pricesOf({ readings }: Pick<History, "readings">): PricePoint[] 
     .map((r) => ({ at: r.takenAt, t: Date.parse(r.takenAt), hourly: false, chain: priceOf(r.netPricePerShare), wall: priceOf(r.wallStPrice) }));
 }
 
-/** The plot is 100 by 100 and runs from the lowest price to the highest, with a little room. null without a price. */
+const middle = (prices: readonly Known[]) => [...prices].sort((a, b) => a.value - b.value)[prices.length >> 1]?.value ?? 0;
+
+/**
+ * The plot is 100 by 100 and runs from the lowest price to the highest, with a little room. null without a price.
+ * A pool that was almost empty for a while can quote fifty times the usual price, which would press the rest of
+ * the line flat. Prices above twice the usual one are left to run off the top, and `above` is there to say so.
+ */
 export function priceScaleOf(points: readonly PricePoint[]) {
-  const prices = points.flatMap((p) => [p.chain, p.wall]).filter((p): p is { value: number; text: string } => p.value !== null);
-  if (prices.length === 0) return null;
-  const highest = prices.reduce((a, b) => (b.value > a.value ? b : a));
+  const lines = [points.map((p) => p.chain).filter(isKnown), points.map((p) => p.wall).filter(isKnown)];
+  const all = lines.flat();
+  if (all.length === 0) return null;
+  const top = 2 * Math.max(...lines.map(middle));
+  const prices = all.filter((p) => p.value <= top);
+  const higher = (a: Known, b: Known) => (b.value > a.value ? b : a);
+  const highest = prices.reduce(higher);
   const lowest = prices.reduce((a, b) => (b.value < a.value ? b : a));
   const room = (highest.value - lowest.value || highest.value || 1) * 0.08;
   const [high, low] = [highest.value + room, lowest.value - room];
@@ -101,6 +114,8 @@ export function priceScaleOf(points: readonly PricePoint[]) {
   return {
     highest,
     lowest,
+    /** The prices that run off the top: how many, and the highest. null when all of them fit. */
+    above: all.length > prices.length ? { count: all.length - prices.length, peak: all.reduce(higher) } : null,
     x: (p: Pick<PricePoint, "t">) => (span === 0 ? 50 : ((p.t - first) / span) * 100),
     y: (value: number) => ((high - value) / (high - low)) * 100,
   };

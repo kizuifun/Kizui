@@ -97,7 +97,10 @@ export default function DocsPage() {
           </p>
 
           <h3>Every stock</h3>
-          <p>Net figures for buying 2500 dollars of each stock, lowest net spread first.</p>
+          <p>
+            Net figures for buying 2500 dollars of each stock, lowest net spread first, from the newest five-minute snapshot. <code>meta.takenAt</code> says
+            when it was taken.
+          </p>
           <Curl path="/api/spreads" />
 
           <h3>Every route for one stock</h3>
@@ -126,7 +129,8 @@ export default function DocsPage() {
           <h2 id="answers">Reading an answer</h2>
           <p>
             A good answer is <code>{"{ ok: true, data, meta }"}</code>. <code>meta</code> says which block was read, which RPC answered, where the Wall
-            Street price came from, how old it is and which session the market was in. Check it before you act on a number.
+            Street price came from, how old it is and which session the market was in. <code>takenAt</code> is the time of the stored snapshot that answered, and null when
+            the chain was read for this answer. Check it before you act on a number.
           </p>
           <p>
             A failure is <code>{"{ ok: false, error: { code, message } }"}</code>:

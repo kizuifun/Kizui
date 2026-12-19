@@ -4,6 +4,7 @@
 SELECT 'snapshots' AS table_name, count(*) AS row_count FROM snapshots
 UNION ALL SELECT 'stock_quotes', count(*) FROM stock_quotes
 UNION ALL SELECT 'stock_quotes_hourly', count(*) FROM stock_quotes_hourly
+UNION ALL SELECT 'latest_spreads', count(*) FROM latest_spreads
 UNION ALL SELECT 'pools', count(*) FROM pools
 UNION ALL SELECT 'scan_progress', count(*) FROM scan_progress
 UNION ALL SELECT 'api_keys', count(*) FROM api_keys

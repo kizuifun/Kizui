@@ -66,11 +66,18 @@ export function Landing() {
           <AsOf from={spreads} />
         </section>
 
-        <section id="ring" aria-label="Every stock, right now">
-          <Ring spreads={data} />
-          <div className="ring-note">
-            <p>{data ? "Drag to turn it. Choose a stock to see its chart and routes." : error ? error.message : "Reading every pool."}</p>
-          </div>
+        <section id="ring">
+          <h2>Every stock, in your hand</h2>
+          <p className="lead">Turn the ball and choose a stock to see its price, chart and routes.</p>
+          {data ? (
+            <Ring spreads={data} />
+          ) : error ? (
+            <Failed title="The stocks did not load" onRetry={retry}>
+              {error.message}
+            </Failed>
+          ) : (
+            <Loading what="every stock" rows={5} />
+          )}
         </section>
 
         <section id="tape" aria-label="Every stock, one after another">
@@ -83,7 +90,7 @@ export function Landing() {
                 </div>
                 <div>
                   <dt>Profitable</dt>
-                  <dd>{data.profitableCount === 0 ? "None right now" : count(data.profitableCount)}</dd>
+                  <dd>{data.profitableCount === 0 ? "None" : count(data.profitableCount)}</dd>
                 </div>
                 <div className="secondary">
                   <dt>Pools scanned</dt>

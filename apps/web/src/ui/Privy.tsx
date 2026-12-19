@@ -65,6 +65,7 @@ function Bridge({ want }: { want: PrivyWant }) {
   });
   const answered = useRef(0);
   const prompted = useRef(0);
+  const leaving = useRef(false);
   const creating = useRef(false);
 
   const take = async (wallet: ConnectedWallet, own = false) => {
@@ -80,7 +81,7 @@ function Bridge({ want }: { want: PrivyWant }) {
           name: google ? "Google wallet" : own ? "Email wallet" : wallet.meta.name,
           icon: google ? GOOGLE_ICON : typeof icon === "string" && icon.startsWith("data:image/") ? icon : null,
           provider,
-          ...(own && { exportKey: () => exportWallet({ address: wallet.address }), leave: logout }),
+          ...(own ? { exportKey: () => exportWallet({ address: wallet.address }), leave: logout } : { leave: async () => wallet.disconnect() }),
         },
         wallet.address,
       );
@@ -97,9 +98,12 @@ function Bridge({ want }: { want: PrivyWant }) {
   const waiting = want.what === "return" && !authenticated;
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => privyFailed("Google sign-in did not finish. Try again."), RETURN_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      // Signed out again since: the sign-in itself did finish.
+      if (answered.current !== want.n) privyFailed("Google sign-in did not finish. Try again.");
+    }, RETURN_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [waiting]);
+  }, [waiting, want.n]);
 
   // What was asked for, answered once each time it is asked.
   useEffect(() => {
@@ -107,6 +111,20 @@ function Bridge({ want }: { want: PrivyWant }) {
     if (want.what === "more") {
       answered.current = want.n;
       connectWallet({ walletList: ["wallet_connect_qr", "robinhood_wallet", "rainbow", "uniswap", "binance", "bitget_wallet", "bybit_wallet", "safe", "wallet_connect"], walletChainType: "ethereum-only" });
+      return;
+    }
+    // Somebody who chooses Google or email means to sign in now, not to get the last account back.
+    if (authenticated && (want.what === "google" || want.what === "email") && prompted.current !== want.n) {
+      if (leaving.current) return;
+      leaving.current = true;
+      logout()
+        .catch((err: unknown) => {
+          answered.current = want.n;
+          privyFailed(messageOf(err, "The last sign-in could not be ended."));
+        })
+        .finally(() => {
+          leaving.current = false;
+        });
       return;
     }
     if (!authenticated) {

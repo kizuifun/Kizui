@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isRejection, parseRouterCall, switchToRobinhoodChain, TradeError, type WalletProvider } from "../src/trade.js";
+import { hexToString } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { isRejection, parseRouterCall, signIn, switchToRobinhoodChain, TradeError, type WalletProvider } from "../src/trade.js";
 
 const STOCK = "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373";
 const call = (args: string[], name = "buyStock") => ({ signature: `${name}(address,uint24,uint256,uint256,uint256)`, args });
@@ -60,6 +62,44 @@ describe("switchToRobinhoodChain", () => {
     const w = wallet(1, [1, 4663], ["wallet_switchEthereumChain"]);
     await expect(switchToRobinhoodChain(w.provider)).rejects.toMatchObject({ code: "REJECTED" });
     expect(w.asked).not.toContain("wallet_addEthereumChain");
+  });
+});
+
+describe("signIn", () => {
+  const owner = privateKeyToAccount(generatePrivateKey());
+  const other = privateKeyToAccount(generatePrivateKey());
+  const asks = { account: owner.address, origin: "https://kizui.fun", statement: "Connect.", expiresAt: new Date(Date.now() + 60_000) };
+  /** Signs with `signer`, or declines for null. Reads nothing from a chain. */
+  const signing = (signer: typeof owner | null) => {
+    const signed: string[] = [];
+    const provider: WalletProvider = {
+      async request({ method, params }) {
+        if (method !== "personal_sign") throw new Error("no chain here");
+        if (!signer) throw Object.assign(new Error("no"), { code: 4001 });
+        const raw = (params as [`0x${string}`])[0];
+        signed.push(hexToString(raw));
+        return signer.signMessage({ message: { raw } });
+      },
+    };
+    return { provider, signed };
+  };
+
+  it("names the site, the account and the chain, and is different every time", async () => {
+    const { provider, signed } = signing(owner);
+    await signIn({ provider, ...asks });
+    await signIn({ provider, ...asks });
+    expect(signed[0]).toContain("kizui.fun wants you to sign in");
+    expect(signed[0]).toContain(owner.address);
+    expect(signed[0]).toContain("Chain ID: 4663");
+    expect(signed[0]).not.toBe(signed[1]);
+  });
+
+  it("stops when the owner declines", async () => {
+    await expect(signIn({ provider: signing(null).provider, ...asks })).rejects.toMatchObject({ code: "REJECTED" });
+  });
+
+  it("refuses a signature from another account", async () => {
+    await expect(signIn({ provider: signing(other).provider, ...asks })).rejects.toMatchObject({ code: "WALLET" });
   });
 });
 

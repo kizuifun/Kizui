@@ -1,4 +1,4 @@
-import { isRejection, onRobinhoodChain, readHolding, robinhoodChain, switchToRobinhoodChain, TradeError, type Holding, type WalletProvider } from "@kizui/sdk";
+import { isRejection, onRobinhoodChain, readHolding, robinhoodChain, signIn, switchToRobinhoodChain, TradeError, type Holding, type WalletProvider } from "@kizui/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PRIVY_APP_ID } from "./site.ts";
 
@@ -17,7 +17,7 @@ export interface FoundWallet {
   readonly provider: WalletProvider;
   /** Shows the owner the key of a wallet that was made for them. The page never sees it. */
   readonly exportKey?: () => Promise<void>;
-  /** Signs out of whatever holds the wallet. */
+  /** Signs out of whatever holds the wallet, so that the next connection asks again. */
   readonly leave?: () => Promise<void>;
 }
 
@@ -47,6 +47,8 @@ export interface WalletState {
 }
 
 const REMEMBERED = "kizui:wallet";
+/** A signature keeps the wallet connected across pages and reloads for this long. */
+const SIGNED_FOR_MS = 24 * 60 * 60_000;
 /** Wallets answer at once. One that has not by now only offers window.ethereum. */
 const LEGACY_AFTER_MS = 600;
 
@@ -61,18 +63,40 @@ function set(change: Partial<WalletState>): void {
   for (const changed of listeners) changed();
 }
 
-function remembered(): string | null {
+/** What the owner last signed for and has not disconnected since. */
+export interface Signed {
+  readonly id: string;
+  readonly account: Address;
+  /** Milliseconds. */
+  readonly until: number;
+}
+
+/** Reads what was stored. null for anything else, and once it has run out. */
+export function readSigned(text: string | null, now: number): Signed | null {
   try {
-    return localStorage.getItem(REMEMBERED);
+    const { id, account, until } = JSON.parse(text ?? "null") as Record<string, unknown>;
+    if (typeof id !== "string" || typeof until !== "number" || until <= now || until > now + SIGNED_FOR_MS) return null;
+    const owner = firstAccount([account]);
+    return owner && { id, account: owner, until };
   } catch {
     return null;
   }
 }
 
-function remember(id: string | null): void {
+function remembered(): Signed | null {
   try {
-    if (id === null) localStorage.removeItem(REMEMBERED);
-    else localStorage.setItem(REMEMBERED, id);
+    return readSigned(localStorage.getItem(REMEMBERED), Date.now());
+  } catch {
+    return null;
+  }
+}
+
+const sameAccount = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
+
+function remember(signed: Signed | null): void {
+  try {
+    if (signed === null) localStorage.removeItem(REMEMBERED);
+    else localStorage.setItem(REMEMBERED, JSON.stringify(signed));
   } catch {
     // Storage is blocked. The wallet has to be chosen again on the next visit.
   }
@@ -86,13 +110,14 @@ const firstAccount = (accounts: unknown): Address | null => {
 function add(wallet: FoundWallet): void {
   if (state.found.some((w) => w.id === wallet.id)) return;
   set({ found: [...state.found, wallet].sort((a, b) => a.name.localeCompare(b.name)) });
-  // Come back to the wallet of the last visit, if it still shares an account. This asks its owner nothing.
-  if (!state.connection && remembered() === wallet.id) {
+  // Come back to the wallet that was signed for, if it still shares that account. This asks its owner nothing.
+  const signed = remembered();
+  if (!state.connection && signed?.id === wallet.id) {
     wallet.provider
       .request({ method: "eth_accounts" })
       .then(async (accounts) => {
         const account = firstAccount(accounts);
-        if (account && !state.connection) await attach(wallet, account);
+        if (account && sameAccount(account, signed.account) && !state.connection) await attach(wallet, account);
       })
       .catch(() => {});
   }
@@ -110,12 +135,25 @@ function start(): void {
   dispatchEvent(new Event("eip6963:requestProvider"));
   if (PRIVY_APP_ID !== null) {
     if (new URLSearchParams(location.search).has("privy_oauth_code")) askPrivy("return");
-    else if (remembered() === PRIVY) askPrivy("restore");
+    else if (remembered()?.id === PRIVY) askPrivy("restore");
   }
   setTimeout(() => {
     const legacy = (globalThis as { ethereum?: WalletProvider }).ethereum;
     if (state.found.length === 0 && typeof legacy?.request === "function") add({ id: "browser", name: "Browser wallet", icon: null, provider: legacy });
   }, LEGACY_AFTER_MS);
+}
+
+/** Asks for the signature that every new connection needs, and remembers it. */
+async function sign({ id, provider }: FoundWallet, account: Address): Promise<void> {
+  const until = Date.now() + SIGNED_FOR_MS;
+  await signIn({
+    provider,
+    account,
+    origin: location.origin,
+    statement: "Connect this wallet to Kizui. This costs nothing and moves nothing.",
+    expiresAt: new Date(until),
+  });
+  remember({ id, account, until });
 }
 
 async function attach(wallet: FoundWallet, account: Address): Promise<void> {
@@ -124,8 +162,10 @@ async function attach(wallet: FoundWallet, account: Address): Promise<void> {
   const { provider } = wallet;
   const onAccounts = (accounts: unknown) => {
     const next = firstAccount(accounts);
-    if (!next) disconnect();
-    else if (state.connection) set({ connection: { ...state.connection, account: next } });
+    if (next && sameAccount(next, account)) return;
+    forget();
+    // The signature was for the other account.
+    if (next) set({ error: `${wallet.name} changed to another account. Connect again to sign for it.`, open: true });
   };
   const onChainChanged = (chain: unknown) => {
     if (state.connection) set({ connection: { ...state.connection, onChain: Number(chain) === robinhoodChain.chainId } });
@@ -136,7 +176,6 @@ async function attach(wallet: FoundWallet, account: Address): Promise<void> {
     provider.removeListener?.("accountsChanged", onAccounts);
     provider.removeListener?.("chainChanged", onChainChanged);
   };
-  remember(wallet.id);
   set({ connection: { ...wallet, account, onChain }, error: null });
 }
 
@@ -161,6 +200,19 @@ export async function adopt(wallet: FoundWallet, address: string): Promise<void>
   const account = firstAccount([address]);
   if (!account) throw new Error("The wallet gave no address.");
   const asked = state.privy?.what !== "restore";
+  if (asked) {
+    // Privy draws its own window for the signature, which has to be on top.
+    set({ open: false });
+    try {
+      await sign(wallet, account);
+    } catch (err) {
+      await wallet.leave?.().catch(() => {});
+      throw err;
+    }
+  } else {
+    const signed = remembered();
+    if (signed?.id !== wallet.id || !sameAccount(signed.account, account)) return privySettled(true);
+  }
   await attach(wallet, account);
   if (asked) await switchChain();
   // A new wallet is empty, so show its owner the address to fund.
@@ -175,17 +227,21 @@ export async function connect(wallet: FoundWallet): Promise<void> {
   try {
     const account = firstAccount(await wallet.provider.request({ method: "eth_requestAccounts" }));
     if (!account) throw new Error(`${wallet.name} shared no account. Unlock it and try again.`);
+    await sign(wallet, account);
     await attach(wallet, account);
     await switchChain();
     if (!state.error) set({ open: false });
   } catch (err) {
     const waiting = (err as { code?: unknown } | null)?.code === -32002;
     set({
-      error: isRejection(err)
-        ? `You declined the connection in ${wallet.name}.`
-        : waiting
-          ? `${wallet.name} is already asking. Open it to answer.`
-          : messageOf(err),
+      error:
+        err instanceof TradeError
+          ? err.message
+          : isRejection(err)
+            ? `You declined the connection in ${wallet.name}.`
+            : waiting
+              ? `${wallet.name} is already asking. Open it to answer.`
+              : messageOf(err),
     });
   } finally {
     set({ asking: null });
@@ -205,13 +261,24 @@ export async function switchChain(): Promise<void> {
   }
 }
 
-/** Forgets the wallet here. The wallet itself keeps its own list of connected sites. */
-export function disconnect(): void {
+/** Forgets the wallet and the signature here. */
+function forget(): void {
   unwatch();
   unwatch = () => {};
   remember(null);
-  state.connection?.leave?.().catch(() => {});
   set({ connection: null, error: null });
+}
+
+/** Forgets the wallet, and has the wallet forget this page, so that the next connection asks for everything again. */
+export function disconnect(): void {
+  const { connection } = state;
+  forget();
+  if (!connection) return;
+  const left = connection.leave
+    ? connection.leave()
+    : // Not every wallet knows this request. The signature is asked for again either way.
+      connection.provider.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+  left.catch(() => {});
 }
 
 export const openWallet = (open: boolean) => set({ open, error: null });

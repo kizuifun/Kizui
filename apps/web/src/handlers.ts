@@ -5,14 +5,16 @@ import {
   quoteSell,
   QuoteUnavailableError,
   routerCall,
+  type MarketSession,
   type PoolBuyQuote,
   type PoolSellQuote,
+  type Verdict,
 } from "@kizui/sdk";
-import { ApiError, decimal, setChainMeta, type ApiContext } from "./api.ts";
-import { getHistory, getNewestSnapshot } from "./db.ts";
-import { readingSegment, summarizeHistory } from "./history.ts";
+import { ApiError, decimal, JsonText, setChainMeta, setSnapshotMeta, type ApiContext } from "./api.ts";
+import { getHistory, getLatestSpreads, getNewestSnapshot } from "./db.ts";
+import { segmentOf, SNAPSHOT_INTERVAL_SECONDS, summarizeHistory } from "./history.ts";
 import { liveSpreads, liveStocks, wallStreetFor } from "./live.ts";
-import { DEFAULT_SIZE_E6 } from "./market.ts";
+import { DEFAULT_SIZE_E6, describeSpreads, type SpreadsAnswer } from "./market.ts";
 
 /*
  * What the data routes answer with. The REST routes and /api/mcp both call
@@ -39,40 +41,28 @@ function readSymbol(text: string): string {
   return symbol;
 }
 
-/** Lowest net spread first, unpriced last. */
-function bySpread(a: { netSpreadBps: bigint | null }, b: { netSpreadBps: bigint | null }): number {
-  if (a.netSpreadBps === null) return b.netSpreadBps === null ? 0 : 1;
-  if (b.netSpreadBps === null) return -1;
-  return a.netSpreadBps < b.netSpreadBps ? -1 : a.netSpreadBps > b.netSpreadBps ? 1 : 0;
+/** A snapshot is taken every five minutes. Once three are missing, the stored figures are too old to show as current. */
+const MAX_STORED_AGE_MS = 15 * 60_000;
+
+/** Net figures for every stock at the default size, as the newest snapshot stored them. null when there is none recent enough. */
+export async function storedSpreads(ctx: ApiContext): Promise<JsonText | null> {
+  const latest = await getLatestSpreads(ctx.sql);
+  if (!latest || Date.now() - latest.taken_at.getTime() > MAX_STORED_AGE_MS) return null;
+  setSnapshotMeta(ctx.meta, latest);
+  return new JsonText(latest.data);
 }
 
-/** Net figures for every tradable stock, or only for `symbols`. */
-export async function spreads(ctx: ApiContext, input: { usdSizeE6: bigint; symbols: readonly string[] | null }) {
-  const { quotes, failures, poolsScanned } = await liveSpreads(ctx, input.usdSizeE6, input.symbols && input.symbols.map(readSymbol));
-  const sorted = [...quotes].sort((a, b) => bySpread(a.best, b.best));
-  const gas = quotes.flatMap((q) => q.best.gasUsdE6 ?? []).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return {
-    usdSize: decimal(input.usdSizeE6, 6),
-    stocksTracked: quotes.length + failures.length,
-    poolsScanned,
-    // The gas of one swap through a stock's best pool: the middle one of them all, not an average.
-    medianSwapGasUsd: decimal(gas[(gas.length - 1) >> 1] ?? null, 6),
-    profitableCount: quotes.filter((q) => q.verdict === "PROFITABLE").length,
-    stocks: sorted.map((q) => ({
-      symbol: q.stock.symbol,
-      token: q.stock.address,
-      uiMultiplier: decimal(q.uiMultiplierE18, 18),
-      wallStPrice: decimal(q.wallSt.priceE18, 18),
-      netPricePerShare: decimal(q.best.netPricePerShareE18, 18),
-      netSpreadBps: q.best.netSpreadBps?.toString() ?? null,
-      roundTripUsd: decimal(q.roundTrip?.roundTripUsdE6 ?? null, 6),
-      bestPool: q.best.pool,
-      bestFeeTier: q.best.fee,
-      verdict: q.verdict,
-    })),
-    // Discovered, but no pool KizuiRouter can execute fills this size.
-    unquoted: failures.map((f) => ({ symbol: f.stock.symbol, token: f.stock.address, reason: f.reason })),
-  };
+/**
+ * Net figures for every tradable stock, or only for `symbols`. Every stock at the default size
+ * comes from the newest snapshot; anything else is quoted now.
+ */
+export async function spreads(ctx: ApiContext, input: { usdSizeE6: bigint; symbols: readonly string[] | null }): Promise<SpreadsAnswer> {
+  if (input.symbols === null && input.usdSizeE6 === DEFAULT_SIZE_E6) {
+    const stored = await storedSpreads(ctx);
+    if (stored) return JSON.parse(stored.text) as SpreadsAnswer;
+  }
+  const { poolsScanned, ...quotes } = await liveSpreads(ctx, input.usdSizeE6, input.symbols && input.symbols.map(readSymbol));
+  return describeSpreads(quotes, input.usdSizeE6, poolsScanned);
 }
 
 /** Every live pool of one stock at one exact size, best net price first. */
@@ -82,7 +72,7 @@ export async function routeQuote(
 ) {
   const { usdSizeE6, side, slippageBps } = input;
   const symbol = readSymbol(input.symbol);
-  const discovery = await liveStocks(ctx);
+  const discovery = await liveStocks(ctx, [symbol]);
   // Deepest first, so a copy of a real symbol does not win.
   const stock = discovery.stocks.find((s) => s.symbol.toUpperCase() === symbol);
   if (!stock) throw new ApiError("UNKNOWN_SYMBOL", `${symbol} is not a tradable stock`);
@@ -148,56 +138,71 @@ export async function routeQuote(
   };
 }
 
-/** What the snapshot worker stored for one stock. Nothing is read from the chain. */
-export async function history(ctx: ApiContext, input: { symbol: string; days: number }) {
+interface HistoryAnswer {
+  readonly symbol: string;
+  readonly token: string;
+  readonly days: number;
+  readonly usdSize: string | null;
+  readonly summary: {
+    /** Read the others beside this one: none out of none says nothing. */
+    readonly snapshots: string;
+    readonly profitableSnapshots: string;
+    readonly bestNetSpreadBps: string | null;
+    readonly longestProfitableRun: string;
+    readonly longestProfitableRunMinutes: string | null;
+  };
+  /** Five-minute readings, kept for seven days. */
+  readonly readings: ReadonlyArray<{
+    readonly takenAt: string;
+    readonly blockNumber: string;
+    readonly equitySession: MarketSession;
+    readonly netSpreadBps: string | null;
+    readonly netPricePerShare: string | null;
+    readonly wallStPrice: string | null;
+    readonly verdict: Verdict;
+  }>;
+  /** Older than that: one row an hour. */
+  readonly hourly: ReadonlyArray<{
+    readonly hourStart: string;
+    readonly snapshots: string;
+    readonly profitableSnapshots: string;
+    readonly minNetSpreadBps: string | null;
+    readonly maxNetSpreadBps: string | null;
+    readonly meanNetSpreadBps: string | null;
+  }>;
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** The JSON of a HistoryAnswer: what the snapshot worker stored for one stock. Nothing is read from the chain. */
+export async function storedHistory(ctx: ApiContext, input: { symbol: string; days: number }): Promise<JsonText> {
   const symbol = readSymbol(input.symbol);
-  const stored = await getHistory(ctx.sql, symbol, input.days, DEFAULT_SIZE_E6);
+  // Whole snapshot intervals, so that requests close together are the same query and can share its answer.
+  const step = SNAPSHOT_INTERVAL_SECONDS * 1000;
+  const since = new Date(Math.floor(Date.now() / step) * step - input.days * DAY_MS);
+  const stored = await getHistory(ctx.sql, symbol, since, DEFAULT_SIZE_E6);
   if (!stored) throw new ApiError("UNKNOWN_SYMBOL", `no history has been stored for ${symbol}`);
 
   const newest = await getNewestSnapshot(ctx.sql);
-  if (newest) {
-    ctx.meta.blockNumber = newest.block_number;
-    ctx.meta.rpc = newest.rpc_url;
-    ctx.meta.equitySource = newest.equity_source;
-    ctx.meta.equitySession = newest.equity_session;
-    ctx.meta.equityAt = newest.equity_at.toISOString();
-  }
+  if (newest) setSnapshotMeta(ctx.meta, newest);
 
-  const summary = summarizeHistory([
-    ...stored.hours,
-    ...stored.readings.map((r) => readingSegment(r.taken_at, r.net_spread_bps, r.verdict === "PROFITABLE")),
-  ]);
-  return {
+  const summary = summarizeHistory(stored.stretches.map(segmentOf));
+  const head: Omit<HistoryAnswer, "readings" | "hourly"> = {
     symbol,
     token: stored.token_address,
     days: input.days,
     usdSize: decimal(DEFAULT_SIZE_E6, 6),
     summary: {
-      // Read the others beside this one: none out of none says nothing.
       snapshots: summary.readings.toString(),
       profitableSnapshots: summary.profitable.toString(),
       bestNetSpreadBps: summary.bestNetSpreadBps?.toString() ?? null,
       longestProfitableRun: summary.longestProfitableRun.toString(),
       longestProfitableRunMinutes: summary.longestProfitableRunMinutes?.toString() ?? null,
     },
-    // Five-minute readings, kept for seven days.
-    readings: stored.readings.map((r) => ({
-      takenAt: r.taken_at.toISOString(),
-      blockNumber: r.block_number.toString(),
-      equitySession: r.equity_session,
-      netSpreadBps: r.net_spread_bps?.toString() ?? null,
-      netPricePerShare: decimal(r.net_price_e18, 18),
-      wallStPrice: decimal(r.wall_st_e18, 18),
-      verdict: r.verdict,
-    })),
-    // Older than that: one row an hour.
-    hourly: stored.hours.map((h) => ({
-      hourStart: h.hour_start.toISOString(),
-      snapshots: h.reading_count.toString(),
-      profitableSnapshots: h.profitable_count.toString(),
-      minNetSpreadBps: h.min_net_spread_bps?.toString() ?? null,
-      maxNetSpreadBps: h.max_net_spread_bps?.toString() ?? null,
-      meanNetSpreadBps: h.mean_net_spread_bps,
-    })),
   };
+  return new JsonText(`${JSON.stringify(head).slice(0, -1)},"readings":${stored.readings},"hourly":${stored.hourly}}`);
 }
+
+/** The same, unpacked. */
+export const history = async (ctx: ApiContext, input: { symbol: string; days: number }): Promise<HistoryAnswer> =>
+  JSON.parse((await storedHistory(ctx, input)).text) as HistoryAnswer;

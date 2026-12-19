@@ -9,8 +9,8 @@ export const SNAPSHOT_INTERVAL_SECONDS = 300;
 export const MAX_READING_GAP_SECONDS = (SNAPSHOT_INTERVAL_SECONDS * 3) / 2;
 
 /**
- * Consecutive readings of one stock: a single five-minute reading, or a whole
- * hour after the rollup. The run fields are enough to join segments without
+ * Consecutive readings of one stock: five-minute readings with one verdict and no gap,
+ * or a whole hour after the rollup. The run fields are enough to join segments without
  * the readings they were made from.
  */
 export interface HistorySegment {
@@ -40,18 +40,32 @@ export interface HistorySummary {
   readonly longestProfitableRunMinutes: bigint | null;
 }
 
-/** One stored reading as a segment. */
-export function readingSegment(takenAt: Date, netSpreadBps: bigint | null, profitable: boolean): HistorySegment {
-  const run = profitable ? 1n : 0n;
+/**
+ * A segment as Postgres writes it: how many readings, how many of them PROFITABLE, the
+ * lowest net spread, when the first and the last were taken, and an hour's three runs.
+ * Without those, every reading in it had the same verdict.
+ */
+export type Stretch = readonly [
+  readings: string,
+  profitable: string,
+  minBps: string | null,
+  firstAt: string,
+  lastAt: string,
+  firstRun?: string,
+  lastRun?: string,
+  longestRun?: string,
+];
+
+export function segmentOf([readings, profitable, minBps, firstAt, lastAt, firstRun, lastRun, longestRun]: Stretch): HistorySegment {
   return {
-    reading_count: 1n,
-    profitable_count: run,
-    min_net_spread_bps: netSpreadBps,
-    first_at: takenAt,
-    last_at: takenAt,
-    first_run: run,
-    last_run: run,
-    longest_run: run,
+    reading_count: BigInt(readings),
+    profitable_count: BigInt(profitable),
+    min_net_spread_bps: minBps === null ? null : BigInt(minBps),
+    first_at: new Date(firstAt),
+    last_at: new Date(lastAt),
+    first_run: BigInt(firstRun ?? profitable),
+    last_run: BigInt(lastRun ?? profitable),
+    longest_run: BigInt(longestRun ?? profitable),
   };
 }
 

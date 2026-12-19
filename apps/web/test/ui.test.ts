@@ -1,14 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { falloff, FAMILIES, GAP, lineRange, lineSpan, type Box } from "../src/ui/geometry.ts";
 import { isCopy, type History, type Spreads } from "../src/ui/data.ts";
 import { apart, LOOP, sizeOf, turnOf } from "../src/ui/dots.ts";
 import { amount, bps, feeTier, gasUsd, usd } from "../src/ui/figures.ts";
 import { pathOf, pointsOf, priceScaleOf, pricesOf, scaleOf, unbroken } from "../src/ui/line.ts";
 import { LOGOS } from "../src/ui/logos.ts";
-import { fibonacciSphere, project, radiusFor } from "../src/ui/sphere.ts";
+import { cameraFor, fibonacciSphere, gridPath, nearestTurn, outlineOf, placeAt, radiusFor } from "../src/ui/sphere.ts";
 import { decimalsOf } from "../src/ui/Trade.tsx";
+import { read } from "../src/ui/useApi.ts";
 import { VERDICTS } from "../src/ui/verdict.ts";
+import { readSigned } from "../src/ui/wallet.ts";
 
 describe("verdicts", () => {
   it("can be told apart without colour", () => {
@@ -80,27 +82,45 @@ describe("dots", () => {
   });
 });
 
-describe("ring", () => {
-  it("places every stock on the unit sphere, facing outwards", () => {
+describe("ball", () => {
+  const near = (value: number, wanted: number) => expect(Math.abs(value - wanted)).toBeLessThan(1e-6);
+
+  it("places every stock on the unit sphere, and can bring each to the middle of the front", () => {
     for (const n of [1, 2, 71]) {
       const places = fibonacciSphere(n);
       expect(places).toHaveLength(n);
       for (const p of places) {
-        expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(1, 10);
-        // Turning by -lon and then by the latitude brings the card to face the viewer.
-        const front = project(p, 100, -p.lon, 0);
-        expect(front.x).toBeCloseTo(0, 8);
-        expect(front.z).toBeGreaterThanOrEqual(0);
+        near(Math.hypot(p.x, p.y, p.z), 1);
+        const front = cameraFor(100, -p.lon, p.lat)(p);
+        near(front.x, 0);
+        near(front.y, 0);
+        near(front.z, 1);
       }
     }
   });
 
-  it("takes its radius from the shorter axis, within limits", () => {
-    expect(radiusFor(1440, 900)).toBeCloseTo(414);
-    expect(radiusFor(390, 844)).toBeCloseTo(202.8);
-    expect(radiusFor(320, 568)).toBeCloseTo(153.6);
-    expect(radiusFor(200, 200)).toBe(108);
-    expect(radiusFor(4000, 4000)).toBe(480);
+  it("follows the hand: right turns it right, down turns it down", () => {
+    const middle = placeAt(0, 0);
+    expect(cameraFor(100, 10, 0)(middle).x).toBeGreaterThan(0);
+    expect(cameraFor(100, 0, 10)(middle).y).toBeGreaterThan(0);
+  });
+
+  it("stays inside its stage on every screen", () => {
+    for (const [w, h] of [[1200, 820], [676, 640], [375, 405], [320, 420]] as const) {
+      expect(outlineOf(radiusFor(w, h)) * 2).toBeLessThanOrEqual(Math.min(w, h));
+    }
+  });
+
+  it("turns the short way round", () => {
+    expect(nearestTurn(350, 10)).toBe(370);
+    expect(nearestTurn(-725, 0)).toBe(-720);
+  });
+
+  it("draws only the near half of its grid", () => {
+    const r = 100;
+    const points = [...gridPath(cameraFor(r, 20, 15)).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)];
+    expect(points.length).toBeGreaterThan(100);
+    for (const [, x, y] of points) expect(Math.hypot(Number(x), Number(y))).toBeLessThanOrEqual(outlineOf(r) + 0.1);
   });
 });
 
@@ -155,6 +175,15 @@ describe("the price line", () => {
     expect([scale.highest.text, scale.lowest.text]).toEqual(["12", "9"]);
     expect(scale.y(12)).toBeLessThan(scale.y(9));
     expect(priceScaleOf([])).toBeNull();
+    expect(scale.above).toBeNull();
+  });
+
+  it("lets a spike run off the top and says so, but never a whole line", () => {
+    const usual = [0, 5, 10, 15].map((m) => reading(m, "40", "38"));
+    const spiked = priceScaleOf(pricesOf({ readings: [...usual, reading(20, "1775.79", "38")] }))!;
+    expect([spiked.highest.text, spiked.above?.count, spiked.above?.peak.text]).toEqual(["40", 1, "1775.79"]);
+    const far = priceScaleOf(pricesOf({ readings: [reading(0, "515", "167"), reading(5, "516", "167")] }))!;
+    expect([far.highest.text, far.above]).toEqual(["516", null]);
   });
 
   it("breaks where a price is missing instead of drawing through it", () => {
@@ -176,6 +205,57 @@ describe("logos", () => {
     const alone = { symbol: "TSLA", token: "0x3", wallStPrice: null };
     const spreads = { stocks: [real, copy, alone], unquoted: [] } as unknown as Spreads;
     expect([real, copy, alone].map((s) => isCopy(s, spreads))).toEqual([false, true, false]);
+  });
+});
+
+describe("reading the API", () => {
+  const cutOff = () => new Response("error code: 1102", { status: 503 });
+  /** Answers with each of `responses` in turn. */
+  const answering = (...responses: Response[]) => {
+    const fetched = vi.fn(() => Promise.resolve(responses.shift()!));
+    vi.stubGlobal("fetch", fetched);
+    return fetched;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks again when the host cut the request off", async () => {
+    const fetched = answering(cutOff(), cutOff(), Response.json({ ok: true, data: 7, meta: null }));
+    expect((await read("/api/x", [0, 0])).data).toBe(7);
+    expect(fetched).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks again when an answer stops halfway, although its status was 200", async () => {
+    const fetched = answering(new Response('{"ok":true,"da'), new Response(""), Response.json({ ok: true, data: 7, meta: null }));
+    expect((await read("/api/x", [0, 0])).data).toBe(7);
+    expect(fetched).toHaveBeenCalledTimes(3);
+  });
+
+  it("says so when it is cut off every time", async () => {
+    answering(cutOff(), cutOff());
+    expect(await read("/api/x", [0])).toMatchObject({ data: null, error: { code: "UNREACHABLE" } });
+  });
+
+  it("does not repeat a request that the API refused", async () => {
+    const fetched = answering(Response.json({ ok: false, error: { code: "RATE_LIMITED", message: "too many requests" } }, { status: 429 }));
+    expect((await read("/api/x", [0, 0])).error?.code).toBe("RATE_LIMITED");
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a remembered signature", () => {
+  const now = Date.UTC(2026, 0, 5);
+  const signed = { id: "io.metamask", account: `0x${"ab".repeat(20)}`, until: now + 60_000 };
+
+  it("is used until it runs out", () => {
+    expect(readSigned(JSON.stringify(signed), now)).toEqual(signed);
+    expect(readSigned(JSON.stringify(signed), signed.until)).toBeNull();
+  });
+
+  it("is nothing for what earlier visits stored without one, or for a time too far ahead", () => {
+    expect(readSigned("io.metamask", now)).toBeNull();
+    expect(readSigned(null, now)).toBeNull();
+    expect(readSigned(JSON.stringify({ ...signed, account: "0x12" }), now)).toBeNull();
+    expect(readSigned(JSON.stringify({ ...signed, until: now * 2 }), now)).toBeNull();
   });
 });
 

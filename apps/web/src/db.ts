@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import type { FeeTier, KnownPool, MarketSession, ValuedPool, Verdict } from "@kizui/sdk";
-import { MAX_READING_GAP_SECONDS } from "./history.ts";
+import { MAX_READING_GAP_SECONDS, type Stretch } from "./history.ts";
 
 /*
  * Every query the app and the snapshot worker run. All values go through
@@ -75,6 +75,8 @@ export interface SnapshotRun {
   /** The universe this run read, and the block it has been searched up to. */
   readonly pools: readonly ValuedPool[];
   readonly scannedTo: bigint;
+  /** What /api/spreads answers until the next snapshot. */
+  readonly spreads: object;
 }
 
 export interface SkippedQuote {
@@ -165,6 +167,9 @@ export async function saveSnapshot(
         "verdict",
         "quote_size_micro",
       )}`;
+    await tx`
+      INSERT INTO latest_spreads (id, snapshot_id, data) VALUES (1, ${snapshot_id}, ${JSON.stringify(run.spreads)}::text::json)
+      ON CONFLICT (id) DO UPDATE SET snapshot_id = EXCLUDED.snapshot_id, data = EXCLUDED.data`;
     return snapshot_id;
   });
   return { id, stored: rows.length, skipped };
@@ -192,82 +197,104 @@ export async function getNewestSnapshot(sql: Db): Promise<NewestSnapshot | null>
   return snapshot ?? null;
 }
 
+export interface LatestSpreads extends Omit<NewestSnapshot, "id" | "age_seconds"> {
+  /** JSON, as the snapshot worker wrote it. */
+  readonly data: string;
+}
+
+/** Net figures for every stock from the newest snapshot, or null when none has been stored. */
+export async function getLatestSpreads(sql: Db): Promise<LatestSpreads | null> {
+  const [latest] = await sql<LatestSpreads[]>`
+    SELECT s.taken_at, s.block_number, s.rpc_url, s.equity_source, s.equity_session, s.equity_at, l.data::text AS data
+    FROM latest_spreads l
+    JOIN snapshots s ON s.id = l.snapshot_id`;
+  return latest ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // History
 // ---------------------------------------------------------------------------
 
-export interface StoredReading {
-  readonly taken_at: Date;
-  readonly block_number: bigint;
-  readonly equity_session: MarketSession;
-  readonly net_price_e18: bigint | null;
-  readonly wall_st_e18: bigint | null;
-  readonly net_spread_bps: bigint | null;
-  readonly verdict: Verdict;
-}
-
-export interface StoredHour {
-  readonly hour_start: Date;
-  readonly reading_count: bigint;
-  readonly profitable_count: bigint;
-  readonly min_net_spread_bps: bigint | null;
-  readonly max_net_spread_bps: bigint | null;
-  /** Decimal string with four places, for display. */
-  readonly mean_net_spread_bps: string | null;
-  readonly first_at: Date;
-  readonly last_at: Date;
-  readonly first_run: bigint;
-  readonly last_run: bigint;
-  readonly longest_run: bigint;
-}
-
+/**
+ * What was stored for one stock. The two lists are JSON that Postgres wrote, ready
+ * to be sent: a week is two thousand readings, too many to unpack here only to pack
+ * them again. The stretches carry what a summary needs.
+ */
 export interface StoredHistory {
   readonly token_address: string;
-  /** Oldest first. Every hour is older than every reading. */
-  readonly hours: readonly StoredHour[];
-  readonly readings: readonly StoredReading[];
+  /** Five-minute readings of the last seven days, oldest first. */
+  readonly readings: string;
+  /** Hourly summaries of what is older, oldest first. */
+  readonly hourly: string;
+  /** Both again, oldest first, as stretches with no change of verdict and no gap. */
+  readonly stretches: readonly Stretch[];
 }
 
 /**
- * What was stored for one stock at one quote size over the last `days` days:
- * five-minute readings for the last seven, hourly summaries before that. null
- * when the symbol has never been stored.
+ * What was stored for one stock at one quote size since `since`. null when the
+ * symbol has never been stored.
  *
- * Should a symbol have belonged to two tokens, only the newest one is
- * returned, so that two different tokens are never read as one history.
+ * Should a symbol have belonged to two tokens, only the newest one is returned, so
+ * that two different tokens are never read as one history. It is one statement, so a
+ * rollup cannot hide or repeat rows between two reads.
  */
-export async function getHistory(sql: Db, symbol: string, days: number, quoteSizeMicro: bigint): Promise<StoredHistory | null> {
-  const [token] = await sql<Array<{ token_address: string }>>`
-    SELECT token_address FROM (
-      (SELECT q.token_address, s.taken_at AS seen_at
-       FROM stock_quotes q JOIN snapshots s ON s.id = q.snapshot_id
-       WHERE q.symbol = ${symbol} ORDER BY q.snapshot_id DESC LIMIT 1)
-      UNION ALL
-      (SELECT token_address, last_at AS seen_at
-       FROM stock_quotes_hourly
-       WHERE symbol = ${symbol} ORDER BY hour_start DESC LIMIT 1)
-    ) newest
-    ORDER BY seen_at DESC
-    LIMIT 1`;
-  if (!token) return null;
-  // One transaction, so a rollup between the two reads cannot hide or repeat rows.
-  return sql.begin("isolation level repeatable read read only", async (tx) => {
-    const hours = await tx<StoredHour[]>`
-      SELECT hour_start, reading_count, profitable_count, min_net_spread_bps, max_net_spread_bps,
-             mean_net_spread_bps::text AS mean_net_spread_bps, first_at, last_at, first_run, last_run, longest_run
-      FROM stock_quotes_hourly
-      WHERE token_address = ${token.token_address} AND quote_size_micro = ${quoteSizeMicro}
-        AND hour_start >= now() - make_interval(days => ${days})
-      ORDER BY hour_start`;
-    const readings = await tx<StoredReading[]>`
-      SELECT s.taken_at, s.block_number, s.equity_session, q.net_price_e18, q.wall_st_e18, q.net_spread_bps, q.verdict
+export async function getHistory(sql: Db, symbol: string, since: Date, quoteSizeMicro: bigint): Promise<StoredHistory | null> {
+  // Prices are 1e18 fixed point. A product keeps every digit, where a quotient may not.
+  const price = (column: string) => sql`trim_scale(${sql(column)} * 0.000000000000000001)::text`;
+  const time = (column: string) => sql`to_char(${sql(column)} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  const [stored] = await sql<Array<{ token_address: string; readings: string; hourly: string; hours: string; runs: string }>>`
+    WITH token AS (
+      SELECT token_address FROM (
+        (SELECT q.token_address, s.taken_at AS seen_at
+         FROM stock_quotes q JOIN snapshots s ON s.id = q.snapshot_id
+         WHERE q.symbol = ${symbol} ORDER BY q.snapshot_id DESC LIMIT 1)
+        UNION ALL
+        (SELECT token_address, last_at AS seen_at
+         FROM stock_quotes_hourly
+         WHERE symbol = ${symbol} ORDER BY hour_start DESC LIMIT 1)
+      ) newest
+      ORDER BY seen_at DESC
+      LIMIT 1
+    ), reading AS (
+      SELECT s.taken_at, s.block_number, s.equity_session, q.net_price_e18, q.wall_st_e18, q.net_spread_bps, q.verdict,
+             q.verdict = 'PROFITABLE' AS won
       FROM stock_quotes q
+      JOIN token USING (token_address)
       JOIN snapshots s ON s.id = q.snapshot_id
-      WHERE q.symbol = ${symbol} AND q.token_address = ${token.token_address} AND q.quote_size_micro = ${quoteSizeMicro}
-        AND s.taken_at >= now() - make_interval(days => ${days})
-      ORDER BY s.taken_at`;
-    return { token_address: token.token_address, hours: [...hours], readings: [...readings] };
-  });
+      WHERE q.symbol = ${symbol} AND q.quote_size_micro = ${quoteSizeMicro} AND s.taken_at >= ${since}
+    ), an_hour AS (
+      SELECT h.* FROM stock_quotes_hourly h JOIN token USING (token_address)
+      WHERE h.quote_size_micro = ${quoteSizeMicro} AND h.hour_start >= ${since}
+    ), stepped AS (
+      SELECT *, CASE WHEN won = lag(won) OVER w AND taken_at - lag(taken_at) OVER w <= make_interval(secs => ${MAX_READING_GAP_SECONDS})
+                     THEN 0 ELSE 1 END AS starts_run
+      FROM reading
+      WINDOW w AS (ORDER BY taken_at)
+    ), numbered AS (
+      SELECT *, sum(starts_run) OVER (ORDER BY taken_at) AS run_no FROM stepped
+    ), run AS (
+      SELECT won, count(*) AS run_length, min(net_spread_bps) AS min_bps, min(taken_at) AS first_at, max(taken_at) AS last_at
+      FROM numbered
+      GROUP BY run_no, won
+    )
+    SELECT token_address,
+      (SELECT COALESCE(json_agg(json_build_object(
+          'takenAt', ${time("taken_at")}, 'blockNumber', block_number::text, 'equitySession', equity_session,
+          'netSpreadBps', net_spread_bps::text, 'netPricePerShare', ${price("net_price_e18")},
+          'wallStPrice', ${price("wall_st_e18")}, 'verdict', verdict) ORDER BY taken_at), '[]')::text FROM reading) AS readings,
+      (SELECT COALESCE(json_agg(json_build_object(
+          'hourStart', ${time("hour_start")}, 'snapshots', reading_count::text, 'profitableSnapshots', profitable_count::text,
+          'minNetSpreadBps', min_net_spread_bps::text, 'maxNetSpreadBps', max_net_spread_bps::text,
+          'meanNetSpreadBps', mean_net_spread_bps::text) ORDER BY hour_start), '[]')::text FROM an_hour) AS hourly,
+      (SELECT COALESCE(json_agg(json_build_array(reading_count::text, profitable_count::text, min_net_spread_bps::text,
+          ${time("first_at")}, ${time("last_at")}, first_run::text, last_run::text, longest_run::text) ORDER BY hour_start), '[]')::text
+       FROM an_hour) AS hours,
+      (SELECT COALESCE(json_agg(json_build_array(run_length::text, (CASE WHEN won THEN run_length ELSE 0 END)::text, min_bps::text,
+          ${time("first_at")}, ${time("last_at")}) ORDER BY first_at), '[]')::text FROM run) AS runs
+    FROM token`;
+  if (!stored) return null;
+  const { token_address, readings, hourly, hours, runs } = stored;
+  return { token_address, readings, hourly, stretches: [...(JSON.parse(hours) as Stretch[]), ...(JSON.parse(runs) as Stretch[])] };
 }
 
 /**
@@ -368,20 +395,45 @@ export async function saveUniverse(sql: Db, pools: readonly ValuedPool[], scanne
   await sql.begin((tx) => writeUniverse(tx, pools, scannedTo));
 }
 
+/**
+ * The stored pools of the stocks with these symbols, in upper case, as the newest
+ * snapshot names them. Empty when it names none of them; null without a snapshot.
+ */
+export async function getPoolsOf(sql: Db, symbols: readonly string[]): Promise<KnownPool[] | null> {
+  const rows = await sql<Array<StoredPool | { pool_address: null }>>`
+    SELECT p.pool_address, p.token_address, p.quote_token, p.fee_tier
+    FROM latest_spreads l
+    LEFT JOIN pools p ON p.token_address IN (
+      SELECT t->>'token'
+      FROM (SELECT json_array_elements(l.data->'stocks') AS t UNION ALL SELECT json_array_elements(l.data->'unquoted')) listed
+      WHERE upper(t->>'symbol') IN ${sql([...symbols])}
+    )`;
+  return rows.length === 0 ? null : rows.flatMap((r) => (r.pool_address === null ? [] : [toKnownPool(r)]));
+}
+
+interface StoredPool {
+  readonly pool_address: string;
+  readonly token_address: string;
+  readonly quote_token: string;
+  readonly fee_tier: number;
+}
+
+const toKnownPool = (r: StoredPool): KnownPool => ({
+  address: r.pool_address as KnownPool["address"],
+  stockToken: r.token_address as KnownPool["address"],
+  quoteToken: r.quote_token as KnownPool["address"],
+  fee: r.fee_tier as FeeTier,
+});
+
 /** The stored universe, or null when discovery has never been run. */
 export async function getUniverse(sql: Db): Promise<{ pools: KnownPool[]; scannedTo: bigint } | null> {
   const [progress] = await sql<Array<{ scanned_to: bigint }>>`SELECT scanned_to FROM scan_progress`;
   if (!progress) return null;
-  const rows = await sql<Array<{ pool_address: string; token_address: string; quote_token: string; fee_tier: number }>>`
+  const rows = await sql<StoredPool[]>`
     SELECT pool_address, token_address, quote_token, fee_tier FROM pools`;
   return {
     scannedTo: progress.scanned_to,
-    pools: rows.map((r) => ({
-      address: r.pool_address as KnownPool["address"],
-      stockToken: r.token_address as KnownPool["address"],
-      quoteToken: r.quote_token as KnownPool["address"],
-      fee: r.fee_tier as FeeTier,
-    })),
+    pools: rows.map(toKnownPool),
   };
 }
 

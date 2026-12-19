@@ -137,7 +137,7 @@ function ChooseWallet({ found, asking, privy }: Pick<WalletState, "found" | "ask
           More wallets, or scan a QR code
         </Button>
       )}
-      <p className="note">Connecting only shares your address. Nothing moves until you confirm it in your wallet, and Kizui never asks for a recovery phrase.</p>
+      <p className="note">Each time you connect, your wallet asks you to sign a message. It costs nothing and moves nothing, and it lasts a day or until you disconnect. Kizui never asks for a recovery phrase.</p>
     </>
   );
 }

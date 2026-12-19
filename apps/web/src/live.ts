@@ -1,6 +1,6 @@
-import { readStocks, type BuyQuotes, type DiscoveredStock, type DiscoveryResult } from "@kizui/sdk";
+import { readNetworkStatus, readStocks, type BuyQuotes, type DiscoveredStock, type DiscoveryResult, type NetworkStatus } from "@kizui/sdk";
 import { ApiError, setChainMeta, type ApiContext } from "./api.ts";
-import { getUniverse } from "./db.ts";
+import { getPoolsOf, getUniverse } from "./db.ts";
 import { createEquitySource, loadWallStreet, type EquityQuote, type EquitySource, type WallStreet } from "./equity/index.ts";
 import { quoteUniverse } from "./market.ts";
 
@@ -22,37 +22,38 @@ function remember<T>(ttlMs: number): (load: () => Promise<T>, key?: string) => P
 }
 
 const keepStocks = remember<DiscoveryResult>(30_000);
-type Fetched = { readonly asked: ReadonlySet<string>; readonly quotes: Map<string, EquityQuote> };
-const keepPrices = remember<Fetched>(60_000);
-const keepProbe = remember<Fetched>(60_000);
+const keepPrices = remember<Map<string, EquityQuote>>(60_000);
+/** Every page asks for it, and ten seconds make no difference to gas or to the price of ETH. */
+const keepNetwork = remember<NetworkStatus>(10_000);
 /** `poolsScanned` counts every pool of an ERC-8056 token that was read, including those too thin to trade. */
 type Spreads = BuyQuotes & { readonly poolsScanned: number };
 const keepSpreads = remember<{ quotes: Spreads; wallStreet: WallStreet }>(15_000);
 
-/** The stocks that can be traded now, from the stored universe and live pool state. */
-export function liveStocks({ sql, client }: ApiContext): Promise<DiscoveryResult> {
+export const liveNetwork = ({ client }: ApiContext): Promise<NetworkStatus> => keepNetwork(() => readNetworkStatus(client));
+
+const keyOf = (symbols: readonly string[] | null) => JSON.stringify(symbols && [...new Set(symbols)].sort());
+
+/**
+ * The stocks that can be traded now, from the stored universe and live pool state. With
+ * `symbols`, in upper case, only the pools of those are read, which is far less work.
+ */
+export function liveStocks({ sql, client }: ApiContext, symbols: readonly string[] | null): Promise<DiscoveryResult> {
   return keepStocks(async () => {
+    const some = symbols && (await getPoolsOf(sql, symbols));
+    if (some) return readStocks(client, some);
     const universe = await getUniverse(sql);
     if (!universe) throw new ApiError("INTERNAL", "no stocks have been discovered yet");
     return readStocks(client, universe.pools);
-  });
+  }, keyOf(symbols));
 }
 
 /**
- * A source that asks the provider at most once a minute. It keeps what the
+ * A source that asks the provider for the same symbols at most once a minute. It keeps what the
  * provider sent, not what was made of it, so a price that goes stale while
  * kept is still caught by loadWallStreet.
  */
-function kept(source: EquitySource, keep: ReturnType<typeof remember<Fetched>>): EquitySource {
-  return {
-    name: source.name,
-    async fetchQuotes(symbols) {
-      const load = async () => ({ asked: new Set(symbols), quotes: await source.fetchQuotes(symbols) });
-      const fetched = await keep(load);
-      // What was kept can predate a stock that has only just become tradable.
-      return symbols.every((s) => fetched.asked.has(s)) ? fetched.quotes : (await load()).quotes;
-    },
-  };
+function kept(source: EquitySource): EquitySource {
+  return { name: source.name, fetchQuotes: (symbols) => keepPrices(() => source.fetchQuotes(symbols), keyOf(symbols)) };
 }
 
 function setEquityMeta({ meta }: ApiContext, w: WallStreet): void {
@@ -61,17 +62,17 @@ function setEquityMeta({ meta }: ApiContext, w: WallStreet): void {
   meta.equityAt = w.equityAt;
 }
 
-/** Wall Street prices for every tradable stock, in one provider call. */
+/** Wall Street prices for these stocks. */
 export async function wallStreetFor(ctx: ApiContext, stocks: readonly DiscoveredStock[]): Promise<WallStreet> {
   const symbols = [...new Set(stocks.map((s) => s.symbol))];
-  const w = await loadWallStreet(kept(createEquitySource(), keepPrices), symbols);
+  const w = await loadWallStreet(kept(createEquitySource()), symbols);
   setEquityMeta(ctx, w);
   return w;
 }
 
 /** The market session, from one ticker that trades through all of them. */
 export async function equitySession(ctx: ApiContext): Promise<WallStreet> {
-  const w = await loadWallStreet(kept(createEquitySource(), keepProbe), ["SPY"]);
+  const w = await loadWallStreet(kept(createEquitySource()), ["SPY"]);
   setEquityMeta(ctx, w);
   return w;
 }
@@ -79,7 +80,7 @@ export async function equitySession(ctx: ApiContext): Promise<WallStreet> {
 /** Net figures for every tradable stock at one size, or only for `symbols`, in upper case. */
 export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: readonly string[] | null): Promise<Spreads> {
   const load = async () => {
-    const discovery = await liveStocks(ctx);
+    const discovery = await liveStocks(ctx, symbols);
     const known = new Map(discovery.stocks.map((s) => [s.symbol.toUpperCase(), s.symbol]));
     const unknown = symbols?.find((s) => !known.has(s));
     if (unknown !== undefined) throw new ApiError("UNKNOWN_SYMBOL", `${unknown.slice(0, 40)} is not a tradable stock`);
@@ -88,7 +89,7 @@ export async function liveSpreads(ctx: ApiContext, usdSizeE6: bigint, symbols: r
     const quotes = await quoteUniverse(ctx.client, discovery, wallStreet, usdSizeE6, wanted);
     return { wallStreet, quotes: { ...quotes, poolsScanned: discovery.pools.length } };
   };
-  const { quotes, wallStreet } = await keepSpreads(load, JSON.stringify([String(usdSizeE6), symbols && [...new Set(symbols)].sort()]));
+  const { quotes, wallStreet } = await keepSpreads(load, `${usdSizeE6} ${keyOf(symbols)}`);
   setEquityMeta(ctx, wallStreet);
   setChainMeta(ctx.meta, quotes);
   return quotes;

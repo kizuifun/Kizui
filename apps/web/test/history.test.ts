@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { storableQuotes, type NewQuote } from "../src/db.ts";
-import { readingSegment, summarizeHistory, type HistorySegment } from "../src/history.ts";
+import { segmentOf, summarizeHistory, type HistorySegment } from "../src/history.ts";
 import { describeError, rpcLabel } from "../src/rpc.ts";
 
 const START = Date.parse("2026-12-10T00:00:00Z");
 const at = (minutes: number) => new Date(START + minutes * 60_000);
 
+const reading = (takenAt: Date, bps: string, profitable: boolean) =>
+  segmentOf(["1", profitable ? "1" : "0", bps, takenAt.toISOString(), takenAt.toISOString()]);
+
 /** One reading per character, five minutes apart: P profitable, n not, "." a missing snapshot. */
 function readings(pattern: string, startMinute = 0): HistorySegment[] {
-  return [...pattern].flatMap((c, i) => (c === "." ? [] : [readingSegment(at(startMinute + i * 5), c === "P" ? -5n : 5n, c === "P")]));
+  return [...pattern].flatMap((c, i) => (c === "." ? [] : [reading(at(startMinute + i * 5), c === "P" ? "-5" : "5", c === "P")]));
 }
 
 describe("summarizeHistory", () => {
@@ -35,7 +38,7 @@ describe("summarizeHistory", () => {
 
   it("tolerates a late run but not a skipped one", () => {
     const pair = (gapSeconds: number) =>
-      summarizeHistory([readingSegment(at(0), -1n, true), readingSegment(new Date(START + gapSeconds * 1000), -1n, true)]);
+      summarizeHistory([reading(at(0), "-1", true), reading(new Date(START + gapSeconds * 1000), "-1", true)]);
     expect(pair(450).longestProfitableRun).toBe(2n);
     expect(pair(451).longestProfitableRun).toBe(1n);
   });

@@ -27,7 +27,7 @@ export function Board({ spreads: { data, error, retry } }: { spreads: ReturnType
   const stock = listed.find((s) => s.token === chosen) ?? listed[0];
 
   return (
-    <Window title="Every stock, right now" flush>
+    <Window title="Every stock, after every cost" flush>
       {data ? (
         <div className="board">
           <div className="board-side">
