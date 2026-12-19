@@ -15,16 +15,10 @@ export function Footer() {
           {CONTRACTS.map(({ name, address }) => (
             <li key={name}>
               <span>{name}</span>
-              {address ? (
-                <>
-                  <a href={explorerAddress(address)} title={address}>
-                    {shortAddress(address)}
-                  </a>
-                  <Copy text={address} what={`the ${name} address`} />
-                </>
-              ) : (
-                <span className="dim">not deployed yet</span>
-              )}
+              <a href={explorerAddress(address)} title={address}>
+                {shortAddress(address)}
+              </a>
+              <Copy text={address} what={`the ${name} address`} />
             </li>
           ))}
         </ul>

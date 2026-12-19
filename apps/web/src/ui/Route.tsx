@@ -1,4 +1,3 @@
-import { robinhoodChain } from "@kizui/sdk";
 import { Button, DataRows, Table, type Column } from "./components.tsx";
 import { Copy } from "./Copy.tsx";
 import type { RoutePool, RouteQuote } from "./data.ts";
@@ -115,11 +114,7 @@ export function PoolTable({ quote, brief = false }: { quote: RouteQuote; brief?:
 export function Execute({ quote }: { quote: RouteQuote }) {
   const reading = readingOf(quote);
   const why = reading === VERDICTS.PROFITABLE || reading === ABOVE ? [] : [reading.sentence];
-  why.push(
-    robinhoodChain.kizuiRouter === null
-      ? "KizuiRouter is not deployed yet, so there is no contract to send this to."
-      : "This site does not connect to a wallet. Send the call below yourself.",
-  );
+  why.push("This site does not connect to a wallet. Send the call below yourself.");
   return (
     <div className="execute">
       <Button primary disabled aria-describedby="why-not">

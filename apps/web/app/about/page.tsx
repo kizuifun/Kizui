@@ -68,8 +68,7 @@ export default function AboutPage() {
         <section>
           <h2>What Kizui does not do</h2>
           <p>
-            The router is not deployed yet, so what is said of it here is how it is written. The <Link href="/security">security page</Link> has the full
-            list.
+            These limits are in the code, not in a promise. The <Link href="/security">security page</Link> has the full list and the addresses.
           </p>
           <div className="points four">
             {LIMITS.map(([name, text]) => (

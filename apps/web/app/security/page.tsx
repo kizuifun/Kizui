@@ -50,12 +50,10 @@ export default function SecurityPage() {
             <div key={name}>
               <dt>{name}</dt>
               <dd>
-                {address && (
-                  <span className="address">
-                    <a href={explorerAddress(address)}>{address}</a>
-                    <Copy text={address} what={`the ${name} address`} />
-                  </span>
-                )}
+                <span className="address">
+                  <a href={explorerAddress(address)}>{address}</a>
+                  <Copy text={address} what={`the ${name} address`} />
+                </span>
                 <span className="dim">{role}</span>
               </dd>
             </div>
