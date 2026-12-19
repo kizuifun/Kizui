@@ -78,8 +78,9 @@ code { font-size: .92em; overflow-wrap: anywhere; }
 .contracts li > :first-child { margin-right: auto; }
 .contracts a { font: 400 12px/1.4 var(--mono); }
 .colophon { display: grid; gap: var(--s-1); color: var(--cream-dim); }
-.x-link { display: inline-flex; color: var(--cream-dim); transition: color var(--quick); }
-.x-link:hover { color: var(--cream); }
+.icon-link { display: inline-flex; color: var(--cream-dim); transition: color var(--quick); }
+.icon-link:hover { color: var(--cream); }
+.icon-links { display: flex; gap: var(--s-2); }
 
 /* --------------------------------------------------------------- pages */
 

@@ -9,8 +9,7 @@ export const NAV = [
   ["/security", "Security"],
 ] as const;
 
-/** null until the repository is public. */
-export const REPO_URL: string | null = null;
+export const REPO_URL = "https://github.com/kizuifun/Kizui";
 
 export const explorerAddress = (address: string) => `${robinhoodChain.explorerUrl}/address/${address}`;
 
