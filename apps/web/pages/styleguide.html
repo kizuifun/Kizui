@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Styleguide, Kizui</title>
+  <meta name="robots" content="noindex, nofollow">
+  <!-- include head.html -->
+  <link rel="stylesheet" href="/css/styleguide.css">
+  <script type="module" src="/js/styleguide.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<main class="guide">
+  <span class="wordmark">Kizui</span>
+  <header>
+    <h1>
+      <span class="word">Every</span>
+      <span class="word">part</span>
+      <span class="word">of</span>
+      <span class="word">Kizui,</span>
+      <span class="word">in</span>
+      <span class="word">every</span>
+      <span class="word">state</span>
+    </h1>
+    <p class="dim">Everything on this page is sample content, apart from the one live request near the end.</p>
+  </header>
+  <section>
+    <h2>Lattice</h2>
+    <div class="specimen">
+      <canvas class="lattice" aria-hidden="true"></canvas>
+      <p class="dim">Moving, as on pages without live prices: a pulse sets off every 1.2 seconds, and lines brighten near the pointer.</p>
+      <div class="line"><button type="button" class="btn">Hold it still</button></div>
+    </div>
+  </section>
+  <section>
+    <h2>Colour</h2>
+    <div class="specimen">
+      <ul class="swatches">
+        <li class="swatch bg">--bg</li>
+        <li class="swatch panel-1">--panel</li>
+        <li class="swatch panel-2">--panel-2</li>
+        <li class="swatch forest">--forest</li>
+        <li class="swatch forest-soft">--forest-soft</li>
+        <li class="swatch on-forest">--on-forest</li>
+        <li class="swatch ink">--ink</li>
+        <li class="swatch ink-dim">--ink-dim</li>
+        <li class="swatch ink-faint">--ink-faint</li>
+        <li class="swatch rule">--line</li>
+        <li class="swatch accent">--accent</li>
+        <li class="swatch good">--good</li>
+        <li class="swatch bad">--bad</li>
+        <li class="swatch warn">--warn</li>
+      </ul>
+    </div>
+  </section>
+  <section>
+    <h2>Type</h2>
+    <div class="specimen">
+      <p class="type-display">Inter, large and tight, for headlines</p>
+      <p>Inter for everything people read: labels, sentences, the names of things.</p>
+      <p class="type-mono">0123456789 $1,234.56 −60 bps</p>
+    </div>
+  </section>
+  <section>
+    <h2>Verdicts</h2>
+    <div class="specimen">
+      <div class="line">
+        <span class="verdict profitable"><span class="sign" aria-hidden="true">+</span>Profitable</span>
+        <span class="verdict marginal"><span class="sign" aria-hidden="true">±</span>Marginal</span>
+        <span class="verdict not-profitable"><span class="sign" aria-hidden="true">−</span>Not profitable</span>
+        <span class="verdict unpriced"><span class="sign" aria-hidden="true">?</span>Unpriced</span>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Buttons</h2>
+    <div class="specimen">
+      <div class="line">
+        <button type="button" class="btn primary">Primary</button>
+        <button type="button" class="btn">Default</button>
+        <button type="button" disabled class="btn primary">Primary, off</button>
+        <button type="button" disabled class="btn">Default, off</button>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Fields</h2>
+    <div class="specimen">
+      <div class="two">
+        <div class="field"><label for="_S_1_">Stock</label><input placeholder="Ticker or name" id="_S_1_"></div>
+        <div class="field">
+          <label for="_S_2_">Size in US dollars</label>
+          <input id="_S_2_" class="figures" inputmode="decimal" aria-describedby="_S_2_-note" value="2500">
+          <span id="_S_2_-note" class="note">From 10 to 500,000</span>
+        </div>
+        <div class="field">
+          <label for="_S_3_">Size in US dollars</label>
+          <input id="_S_3_" class="figures" inputmode="decimal" aria-invalid="true" aria-describedby="_S_3_-note" value="5">
+          <span id="_S_3_-note" class="note wrong">The smallest size is 10 dollars. Enter 10 or more.</span>
+        </div>
+        <div class="field">
+          <label for="_S_4_">Slippage in basis points</label>
+          <input disabled id="_S_4_" class="figures" inputmode="decimal" value="50">
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Panels and data rows</h2>
+    <div class="specimen">
+      <div class="two">
+        <div class="panel">
+          <span class="caption">Sample C</span>
+          <dl class="rows">
+            <div class="row"><dt>Wall Street</dt><dd>$1,000.00</dd></div>
+            <div class="row"><dt>Net price</dt><dd>$1,012.50</dd></div>
+            <div class="row">
+              <dt>Verdict</dt>
+              <dd>
+                <span class="verdict not-profitable"><span class="sign" aria-hidden="true">−</span>Not profitable</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <a class="panel" href="#table">
+          <h3>A panel can be a link</h3>
+          <p class="dim">The whole surface is the target. This one goes to the table.</p>
+        </a>
+        <div class="panel">
+          <span class="caption">Outer</span>
+          <div class="panel"><span class="caption">Nested</span>A panel inside a panel sits one shade higher.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Live numbers</h2>
+    <div class="specimen">
+      <div class="panel">
+        <span class="caption">Sample numbers, not prices</span>
+        <dl class="rows">
+          <div class="row"><dt>Net price</dt><dd><span class="num num-8"><span>$99.99</span></span></dd></div>
+          <div class="row"><dt>Net spread</dt><dd><span class="num num-10"><span>-1 bps</span></span></dd></div>
+        </dl>
+      </div>
+      <div class="line"><button type="button" class="btn">Change the numbers</button></div>
+    </div>
+  </section>
+  <section>
+    <h2>Table</h2>
+    <div class="specimen">
+      <div id="table">
+        <div class="panel">
+          <table class="table" role="table">
+            <caption>Sample rows, not real prices</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Stock</th>
+                <th role="columnheader" scope="col" class="right">Wall Street</th>
+                <th role="columnheader" scope="col" class="right">Net price</th>
+                <th role="columnheader" scope="col" class="right">Net spread</th>
+                <th role="columnheader" scope="col" class="right">Round trip</th>
+                <th role="columnheader" scope="col">Verdict</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <th role="rowheader" scope="row">Sample A</th>
+                <td role="cell" data-label="Wall Street" class="right num-10">$100.00</td>
+                <td role="cell" data-label="Net price" class="right num-10">$99.40</td>
+                <td role="cell" data-label="Net spread" class="right num-10">-60 bps</td>
+                <td role="cell" data-label="Round trip" class="right num-10">+$4.12</td>
+                <td role="cell" data-label="Verdict">
+                  <span class="verdict profitable"><span class="sign" aria-hidden="true">+</span>Profitable</span>
+                </td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row">Sample B</th>
+                <td role="cell" data-label="Wall Street" class="right num-10">$250.00</td>
+                <td role="cell" data-label="Net price" class="right num-10">$249.75</td>
+                <td role="cell" data-label="Net spread" class="right num-10">-10 bps</td>
+                <td role="cell" data-label="Round trip" class="right num-10">-$1.38</td>
+                <td role="cell" data-label="Verdict">
+                  <span class="verdict marginal"><span class="sign" aria-hidden="true">±</span>Marginal</span>
+                </td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row">Sample C</th>
+                <td role="cell" data-label="Wall Street" class="right num-10">$1,000.00</td>
+                <td role="cell" data-label="Net price" class="right num-10">$1,012.50</td>
+                <td role="cell" data-label="Net spread" class="right num-10">+125 bps</td>
+                <td role="cell" data-label="Round trip" class="right num-10">-$29.06</td>
+                <td role="cell" data-label="Verdict">
+                  <span class="verdict not-profitable"><span class="sign" aria-hidden="true">−</span>Not profitable</span>
+                </td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row">Sample D</th>
+                <td role="cell" data-label="Wall Street" class="right num-10"><span class="dim">no price</span></td>
+                <td role="cell" data-label="Net price" class="right num-10">$42.10</td>
+                <td role="cell" data-label="Net spread" class="right num-10"><span class="dim">no price</span></td>
+                <td role="cell" data-label="Round trip" class="right num-10"><span class="dim">no price</span></td>
+                <td role="cell" data-label="Verdict">
+                  <span class="verdict unpriced"><span class="sign" aria-hidden="true">?</span>Unpriced</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Loading, empty, error</h2>
+    <div class="specimen">
+      <div class="two">
+        <div class="panel" role="status">
+          <span class="caption">Loading</span>
+          <span class="sr-only">Loading sample rows</span>
+          <div aria-hidden="true">
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <span class="caption">Empty</span>
+          <div class="notice">
+            <p>No snapshots have been taken of this stock yet, so there is no history to show.</p>
+            <button type="button" class="btn">See all stocks</button>
+          </div>
+        </div>
+        <div class="panel failed" role="alert">
+          <span class="caption">Error</span>
+          <div class="notice">
+            <span class="what">Spreads did not load</span>
+            <p>The chain RPC is not answering right now.</p>
+            <button type="button" class="btn">Try again</button>
+          </div>
+        </div>
+        <div class="panel" role="status">
+          <span class="caption">Live request</span>
+          <span class="sr-only">Loading chain status</span>
+          <div aria-hidden="true">
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Reveal</h2>
+    <div class="specimen">
+      <div class="two">
+        <div class="rv">
+          <div class="panel">First to arrive, once, when it scrolls into view.</div>
+        </div>
+        <div class="rv">
+          <div class="panel">Second to arrive, once, when it scrolls into view.</div>
+        </div>
+        <div class="rv">
+          <div class="panel">Third to arrive, once, when it scrolls into view.</div>
+        </div>
+        <div class="rv">
+          <div class="panel">Fourth to arrive, once, when it scrolls into view.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

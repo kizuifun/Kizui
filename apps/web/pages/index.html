@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/home.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<div class="splash" role="status">
+  <span class="logo">
+    <!-- include mark.html -->
+  </span>
+  <span class="progress"><span></span></span>
+  <span class="chain">Robinhood Chain 4663</span>
+  <span class="sr-only">Loading</span>
+</div>
+
+<script>
+  // Somebody who comes from another page of this site has the fonts and the first figures already.
+  if (performance.getEntriesByType("navigation")[0]?.type !== "reload" && document.referrer.startsWith(`${location.origin}/`)) document.querySelector(".splash").remove();
+</script>
+
+<canvas class="lattice" data-still aria-hidden="true"></canvas>
+
+<main class="landing">
+  <div class="opening hold">
+    <script>
+      if (!document.querySelector(".splash")) document.currentScript.parentElement.classList.remove("hold");
+    </script>
+    <h1><span class="rise">The gap,</span> <span class="shiny">after fees.</span></h1>
+    <p class="lead rise">What tokenized stocks on Robinhood Chain really cost against Wall Street, after the pool fee, price impact and gas.</p>
+    <div class="line rise">
+      <a class="btn primary" href="/dislocations">See the spreads<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
+      <a class="btn" href="/docs">Read the docs</a>
+    </div>
+    <p class="small rise">Robinhood Chain 4663</p>
+  </div>
+  <div class="strip">
+    <span>
+      <span class="logo">
+        <!-- include mark.html -->
+      </span>
+      <strong>Kizui</strong>
+    </span>
+  </div>
+  <section class="board-section" aria-label="Every stock">
+    <div class="rv">
+      <div class="window">
+        <div class="titlebar" aria-hidden="true"><i></i><i></i><i></i><span>Every stock, after every cost</span></div>
+        <div class="window-body">
+          <div class="panel" role="status">
+            <span class="sr-only">Loading spreads</span>
+            <div aria-hidden="true">
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="ring">
+    <h2>Every stock, in your hand</h2>
+    <p class="lead">Turn the ball and choose a stock to see its price, chart and routes.</p>
+    <div class="panel" role="status">
+      <span class="sr-only">Loading every stock</span>
+      <div aria-hidden="true">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </div>
+  </section>
+  <section id="tape" aria-label="Every stock, one after another">
+    <div class="panel" role="status">
+      <span class="sr-only">Loading spreads</span>
+      <div aria-hidden="true">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </div>
+  </section>
+  <section id="steps">
+    <h2>How it works</h2>
+    <div class="cards">
+      <div class="rv">
+        <div class="glass">
+          <span class="number">01</span>
+          <h3>Read the pool</h3>
+          <p>Every live pool, normalized by <span class="nowrap">on-chain</span> <span class="nowrap">ERC-8056</span> uiMultiplier.</p>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="glass">
+          <span class="number">02</span>
+          <h3>Subtract reality</h3>
+          <p>Pool fee, price impact at your size, and gas.</p>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="glass">
+          <span class="number">03</span>
+          <h3>Then compare</h3>
+          <p>What is left is the only number worth looking at. Often it is negative, and we say so.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="closing">
+    <div class="rv">
+      <div class="glass">
+        <h2><span>One stock.</span> <span class="shiny">Two prices.</span></h2>
+        <p class="lead">Pick a stock and a size, and compare every pool that trades it.</p>
+        <div class="line">
+          <a class="btn primary" href="/desk">Open the desk<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
+          <a class="btn" href="/about">About Kizui</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

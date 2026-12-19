@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Desk, Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/desk.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<canvas class="lattice" data-still aria-hidden="true"></canvas>
+
+<main class="page">
+  <h1>Desk</h1>
+  <p class="lead">Pick a stock and a size. Every pool that trades it is quoted at exactly that size.</p>
+  <div class="window">
+    <div class="titlebar" aria-hidden="true"><i></i><i></i><i></i><span>Desk</span></div>
+    <div class="window-body">
+      <form class="controls">
+        <div class="field">
+          <label for="stock">Stock</label>
+          <select disabled id="stock"><option value="" selected>Loading stocks</option></select>
+        </div>
+        <div class="field">
+          <label for="size">Size in US dollars</label>
+          <input id="size" class="figures" inputmode="decimal" aria-describedby="size-note" value="2500">
+          <span id="size-note" class="note">From 10 to 500000</span>
+        </div>
+        <fieldset class="choice">
+          <legend>Side</legend>
+          <div class="options">
+            <label><input type="radio" name="side" checked><span class="btn">Buy</span></label>
+            <label><input type="radio" name="side"><span class="btn">Sell</span></label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="slippage">Slippage in basis points</label>
+          <input id="slippage" class="figures" inputmode="decimal" aria-describedby="slippage-note" value="50">
+          <span id="slippage-note" class="note">50 is half a percent</span>
+        </div>
+      </form>
+      <div class="stack">
+        <div aria-live="polite">
+          <div class="panel" role="status">
+            <span class="sr-only">Loading the quote</span>
+            <div aria-hidden="true">
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+              <div class="skeleton"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

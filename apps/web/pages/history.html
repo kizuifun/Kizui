@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>History, Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/history.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<canvas class="lattice" data-still aria-hidden="true"></canvas>
+
+<main class="page" data-history>
+  <h1 data-history-title>History</h1>
+  <p class="lead">How often a gap was really there. A snapshot is taken every five minutes, each one net of every cost.</p>
+  <div class="window">
+    <div class="titlebar" aria-hidden="true"><i></i><i></i><i></i><span data-history-title>History</span></div>
+    <div class="window-body">
+      <div class="controls">
+        <div class="field">
+          <label for="stock">Stock</label>
+          <select disabled id="stock"><option value="" selected data-history-symbol>Loading stocks</option></select>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

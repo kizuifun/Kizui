@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>About, Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/about.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<canvas class="lattice" data-still aria-hidden="true"></canvas>
+
+<main class="about">
+  <div class="opening">
+    <h1><span class="rise">One stock.</span> <span class="shiny">Two prices.</span></h1>
+    <p class="lead rise">Kizui compares what a tokenized stock costs on Robinhood Chain with its price on Wall Street, after every fee.</p>
+    <div class="line rise">
+      <a class="btn primary" href="/dislocations">See the spreads<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
+      <a class="btn" href="/docs">Read the docs</a>
+    </div>
+    <canvas class="meet" aria-hidden="true"></canvas>
+  </div>
+  <section>
+    <div class="beside">
+      <div>
+        <h2>What comes off first</h2>
+        <p>A gap between two prices is only worth something if it survives the cost of reaching it.</p>
+        <pre class="formula"><code>net price = (size in USD + gas in USD) / shares received
+net spread = (net price - Wall Street) / Wall Street, in basis points</code></pre>
+      </div>
+      <div class="rv">
+        <div class="glass costs">
+          <div class="panel">
+            <h3>Pool fee</h3>
+            <p>Every pool takes its cut of a swap. It is already inside the quote, because the quote is a real call to the pool.</p>
+          </div>
+          <div class="panel">
+            <h3>Price impact</h3>
+            <p>A larger order moves the price against itself. Each pool is quoted at exactly the size you trade.</p>
+          </div>
+          <div class="panel">
+            <h3>Gas</h3>
+            <p>The chain charges for the swap too. That is added on top before anything is compared.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>What Kizui does not do</h2>
+    <p>These limits are in the code, not in a promise. The <a href="/security">security page</a> has the full list and the addresses.</p>
+    <div class="cards two">
+      <div class="rv">
+        <div class="glass">
+          <h3>No custody</h3>
+          <p>Nobody at Kizui holds your tokens. They move only when you confirm it in your own wallet, and the site never asks for a key.</p>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="glass">
+          <h3>No admin keys</h3>
+          <p>The router has no owner, no pause switch, no fee setting and no rescue function.</p>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="glass">
+          <h3>No upgrade path</h3>
+          <p>There is no proxy. The code that is deployed is the code that stays.</p>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="glass">
+          <h3>No guesses</h3>
+          <p>When a price cannot be read, the page says so. It never shows a zero in its place.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Where to look</h2>
+    <div class="cards two">
+      <div class="rv">
+        <a class="panel" href="/desk">
+          <h3>Desk</h3>
+          <p>Pick a stock and a size, and compare every pool that trades it.</p>
+        </a>
+      </div>
+      <div class="rv">
+        <a class="panel" href="/dislocations">
+          <h3>Dislocations</h3>
+          <p>How far every stock on the chain is from Wall Street, after every cost.</p>
+        </a>
+      </div>
+      <div class="rv">
+        <a class="panel" href="/history">
+          <h3>History</h3>
+          <p>How the spread of one stock has moved, from stored snapshots.</p>
+        </a>
+      </div>
+      <div class="rv">
+        <a class="panel" href="/mcp"><h3>MCP</h3><p>The same data for programs and agents, with no key.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>MCP, Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/mcp.js"></script>
+</head>
+<body>
+<!-- include header.html -->
+
+<canvas class="lattice" data-still aria-hidden="true"></canvas>
+
+<main class="page">
+  <h1>MCP</h1>
+  <p class="lead">Everything this site shows, for programs. One endpoint speaks JSON-RPC 2.0 at <code>/api/mcp</code>. It needs no key, it only reads, and it never signs or sends anything.</p>
+  <div class="window">
+    <div class="titlebar" aria-hidden="true"><i></i><i></i><i></i><span>MCP</span></div>
+    <div class="window-body">
+      <div class="panel" role="status">
+        <span class="sr-only">Loading the tool list</span>
+        <div aria-hidden="true">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>
