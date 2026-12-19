@@ -1,24 +1,33 @@
-import { parseFixed, type MarketSession } from "@kizui/sdk";
-import { EquityUnavailableError, isTicker, type EquityQuote, type EquitySource } from "./types.ts";
+import { parseFixed } from "@kizui/sdk";
+import { EquityUnavailableError, isTicker } from "./types.js";
+
+/**
+ * @import { MarketSession } from "@kizui/sdk/types.js"
+ * @import { EquityQuote, EquitySource } from "./types.js"
+ */
 
 const ENDPOINT = "https://query1.finance.yahoo.com/v7/finance/spark";
 const TIMEOUT_MS = 8_000;
 /** The endpoint refuses more. */
 const SYMBOLS_PER_REQUEST = 20;
 
-const toYahoo = (symbol: string) => symbol.replace(".", "-");
+/** @param {string} symbol */
+const toYahoo = (symbol) => symbol.replace(".", "-");
 
-/** Yahoo Finance's last regular-session price. Needs no key; refuses requests that do not name a client. */
-export function createYahooSource(): EquitySource {
+/**
+ * Yahoo Finance's last regular-session price. Needs no key; refuses requests that do not name a client.
+ * @returns {EquitySource}
+ */
+export function createYahooSource() {
   return {
     name: "yahoo",
     async fetchQuotes(symbols) {
       const bySent = new Map(symbols.filter(isTicker).map((s) => [toYahoo(s), s]));
       const sent = [...bySent.keys()];
-      const batches: string[][] = [];
+      const batches = [];
       for (let i = 0; i < sent.length; i += SYMBOLS_PER_REQUEST) batches.push(sent.slice(i, i + SYMBOLS_PER_REQUEST));
 
-      const quotes = new Map<string, EquityQuote>();
+      const quotes = new Map();
       for (const batch of await Promise.all(batches.map(fetchBatch))) {
         for (const [ticker, quote] of batch) {
           const symbol = bySent.get(ticker);
@@ -30,10 +39,14 @@ export function createYahooSource(): EquitySource {
   };
 }
 
-async function fetchBatch(tickers: readonly string[]): Promise<Map<string, EquityQuote>> {
+/**
+ * @param {string[]} tickers
+ * @returns {Promise<Map<string, EquityQuote>>}
+ */
+async function fetchBatch(tickers) {
   const query = new URLSearchParams({ symbols: tickers.join(","), range: "1d", interval: "1d" });
-  let res: Response;
-  let text: string;
+  let res;
+  let text;
   try {
     res = await fetch(`${ENDPOINT}?${query}`, {
       headers: { accept: "application/json", "user-agent": "stock-price-client/1.0" },
@@ -49,32 +62,40 @@ async function fetchBatch(tickers: readonly string[]): Promise<Map<string, Equit
   return parseYahoo(text, res.headers.get("date"));
 }
 
-/** The reviver's third argument carries a number exactly as it was written. Not yet in the TypeScript library. */
-type SourceReviver = (key: string, value: unknown, context?: { source?: string }) => unknown;
-const parseJson = JSON.parse as (text: string, reviver: SourceReviver) => unknown;
+/**
+ * The reviver's third argument carries a number exactly as it was written. Not yet in the
+ * TypeScript library.
+ * @typedef {(key:string, value:unknown, context?:{ source?:string }) => unknown} SourceReviver
+ */
+const parseJson = JSON.parse;
 
-interface Period {
-  readonly start: number;
-  readonly end: number;
-}
+/**
+ * @typedef {object} Period
+ * @property {number} start
+ * @property {number} end
+ */
 
-interface Meta {
-  readonly symbol?: unknown;
-  readonly currency?: unknown;
-  readonly instrumentType?: unknown;
-  readonly regularMarketPrice?: unknown;
-  readonly regularMarketTime?: unknown;
-  readonly currentTradingPeriod?: { readonly pre?: Period; readonly regular?: Period; readonly post?: Period };
-}
+/**
+ * @typedef {object} Meta
+ * @property {unknown} [symbol]
+ * @property {unknown} [currency]
+ * @property {unknown} [instrumentType]
+ * @property {unknown} [regularMarketPrice]
+ * @property {unknown} [regularMarketTime]
+ * @property {{ pre?:Period, regular?:Period, post?:Period }} [currentTradingPeriod]
+ */
 
 /**
  * The session at `at` (unix seconds) by the trading hours Yahoo sends with each
  * price, which already account for holidays and early closes. null when they
  * are missing.
+ * @param {number} at
+ * @param {Meta["currentTradingPeriod"]} hours
+ * @returns {MarketSession | null}
  */
-function sessionAt(at: number, hours: Meta["currentTradingPeriod"]): MarketSession | null {
+function sessionAt(at, hours) {
   if (!hours?.pre || !hours.regular || !hours.post) return null;
-  const within = (p: Period) => at >= p.start && at < p.end;
+  const within = (p) => at >= p.start && at < p.end;
   if (within(hours.regular)) return "REGULAR";
   if (within(hours.pre)) return "PRE_MARKET";
   return within(hours.post) ? "AFTER_HOURS" : "CLOSED";
@@ -85,25 +106,28 @@ function sessionAt(at: number, hours: Meta["currentTradingPeriod"]): MarketSessi
  * session is decided by the provider's clock and the provider's hours. Entries
  * that are not a US dollar stock or fund with a price, a time and trading
  * hours are left out. Exported for tests.
+ * @param {string} text
+ * @param {string | null} answeredAt
+ * @returns {Map<string, EquityQuote>}
  */
-export function parseYahoo(text: string, answeredAt: string | null): Map<string, EquityQuote> {
+export function parseYahoo(text, answeredAt) {
   const clock = Date.parse(answeredAt ?? "") / 1000;
   if (Number.isNaN(clock)) throw new EquityUnavailableError("yahoo sent no usable Date header");
 
-  let body: { spark?: { result?: unknown } } | null;
+  let body;
   try {
     // Prices are kept as the text the provider wrote; they never pass through a float.
     body = parseJson(text, (key, value, context) =>
       key === "regularMarketPrice" && typeof value === "number" ? (context?.source ?? null) : value,
-    ) as typeof body;
+    );
   } catch (err) {
     throw new EquityUnavailableError("yahoo sent a body that is not JSON", { cause: err });
   }
   const result = body?.spark?.result;
   if (!Array.isArray(result)) throw new EquityUnavailableError("yahoo sent an unexpected body");
 
-  const quotes = new Map<string, EquityQuote>();
-  for (const row of result as Array<{ response?: Array<{ meta?: Meta }> } | null>) {
+  const quotes = new Map();
+  for (const row of result) {
     const meta = row?.response?.[0]?.meta;
     if (!meta || typeof meta.symbol !== "string" || meta.currency !== "USD") continue;
     if (meta.instrumentType !== "EQUITY" && meta.instrumentType !== "ETF") continue;
@@ -111,7 +135,7 @@ export function parseYahoo(text: string, answeredAt: string | null): Map<string,
     const priceE18 = parseFixed(meta.regularMarketPrice, 18);
     const session = sessionAt(clock, meta.currentTradingPeriod);
     if (priceE18 === null || priceE18 === 0n || session === null) continue;
-    const timestampIso = new Date((meta.regularMarketTime as number) * 1000).toISOString();
+    const timestampIso = new Date(meta.regularMarketTime * 1000).toISOString();
     quotes.set(meta.symbol, { priceE18, timestampIso, session });
   }
   return quotes;

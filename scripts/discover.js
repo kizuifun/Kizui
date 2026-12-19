@@ -4,8 +4,8 @@
 // Always uses the public RPC, which allows wide searches and answers a computer
 // but not a Worker. Reads DATABASE_URL. Run with: npm run discover
 import { createKizuiClient, discoverStocks } from "@kizui/sdk";
-import { getUniverse, openDb, saveUniverse } from "../apps/web/src/db.ts";
-import { describeError } from "../apps/web/src/rpc.ts";
+import { getUniverse, openDb, saveUniverse } from "../apps/web/src/db.js";
+import { describeError } from "../apps/web/src/rpc.js";
 
 // The public RPC can refuse a busy caller for minutes at a time.
 const PAUSES_MS = [2, 5, 10, 30, 60, 60, 60, 60, 60, 60].map((seconds) => seconds * 1000);

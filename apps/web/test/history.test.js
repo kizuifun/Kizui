@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { storableQuotes, type NewQuote } from "../src/db.ts";
-import { segmentOf, summarizeHistory, type HistorySegment } from "../src/history.ts";
-import { describeError, rpcLabel } from "../src/rpc.ts";
+import { storableQuotes } from "../src/db.js";
+import { segmentOf, summarizeHistory } from "../src/history.js";
+import { describeError, rpcLabel } from "../src/rpc.js";
 
 const START = Date.parse("2026-12-10T00:00:00Z");
-const at = (minutes: number) => new Date(START + minutes * 60_000);
+const at = (minutes) => new Date(START + minutes * 60_000);
 
-const reading = (takenAt: Date, bps: string, profitable: boolean) =>
+const reading = (takenAt, bps, profitable) =>
   segmentOf(["1", profitable ? "1" : "0", bps, takenAt.toISOString(), takenAt.toISOString()]);
 
 /** One reading per character, five minutes apart: P profitable, n not, "." a missing snapshot. */
-function readings(pattern: string, startMinute = 0): HistorySegment[] {
+function readings(pattern, startMinute = 0) {
   return [...pattern].flatMap((c, i) => (c === "." ? [] : [reading(at(startMinute + i * 5), c === "P" ? "-5" : "5", c === "P")]));
 }
 
@@ -27,7 +27,7 @@ describe("summarizeHistory", () => {
   });
 
   it("gives the longest run in minutes, from its first snapshot to its last", () => {
-    const minutes = (pattern: string) => summarizeHistory(readings(pattern)).longestProfitableRunMinutes;
+    const minutes = (pattern) => summarizeHistory(readings(pattern)).longestProfitableRunMinutes;
     expect([minutes("nn"), minutes("nPn"), minutes("PPPnP")]).toEqual([null, 0n, 10n]);
   });
 
@@ -37,14 +37,14 @@ describe("summarizeHistory", () => {
   });
 
   it("tolerates a late run but not a skipped one", () => {
-    const pair = (gapSeconds: number) =>
+    const pair = (gapSeconds) =>
       summarizeHistory([reading(at(0), "-1", true), reading(new Date(START + gapSeconds * 1000), "-1", true)]);
     expect(pair(450).longestProfitableRun).toBe(2n);
     expect(pair(451).longestProfitableRun).toBe(1n);
   });
 
   it("joins a run across hourly rows and into five-minute readings", () => {
-    const hour = (n: number, first: bigint, last: bigint, longest: bigint, count = 12n): HistorySegment => ({
+    const hour = (n, first, last, longest, count = 12n) => ({
       reading_count: count,
       profitable_count: longest,
       min_net_spread_bps: -1n,
@@ -61,7 +61,7 @@ describe("summarizeHistory", () => {
 });
 
 describe("storableQuotes", () => {
-  const good: NewQuote = {
+  const good = {
     symbol: "A",
     token_address: "0x1",
     ui_multiplier: 10n ** 18n,

@@ -1,13 +1,15 @@
 import pkg from "../package.json" with { type: "json" };
-import { ApiError, metaJson, NO_STORE, report, serve, STATUS, type ApiContext } from "./api.ts";
-import { isTicker } from "./equity/index.ts";
-import { history, parseUsdSize, routeQuote, spreads } from "./handlers.ts";
-import { DEFAULT_SIZE_E6 } from "./market.ts";
+import { ApiError, metaJson, NO_STORE, report, serve, STATUS } from "./api.js";
+import { isTicker } from "./equity/index.js";
+import { history, parseUsdSize, routeQuote, spreads } from "./handlers.js";
+import { DEFAULT_SIZE_E6 } from "./market.js";
+
+/** @import { ApiContext, Bindings } from "./api.js" */
 
 /*
  * POST /api/mcp: the data routes as JSON-RPC 2.0 tools. Read-only. A tool that
  * writes, signs or takes a private key does not belong here. This file only
- * speaks the protocol and checks arguments; the answers come from handlers.ts.
+ * speaks the protocol and checks arguments; the answers come from handlers.js.
  */
 
 const ROUTE = "/api/mcp";
@@ -31,27 +33,28 @@ const RATE_LIMITED = -32000;
 // Tools
 // ---------------------------------------------------------------------------
 
-type Args = Readonly<Record<string, unknown>>;
+/** @typedef {Readonly<Record<string, unknown>>} Args */
 
-interface Tool {
-  readonly name: string;
-  readonly description: string;
-  /** `tickers` is null when the stocks could not be read just now. */
-  readonly inputSchema: (tickers: readonly string[] | null) => { readonly properties: object; readonly required?: readonly string[] };
-  readonly run: (ctx: ApiContext, args: Args) => Promise<ToolOutput>;
-}
+/**
+ * @typedef {object} Tool
+ * @property {string} name
+ * @property {string} description
+ * @property {(tickers:string[] | null) => { properties:object, required?:string[] }} inputSchema `tickers` is null when the stocks could not be read just now.
+ * @property {(ctx:ApiContext, args:Args) => Promise<ToolOutput>} run
+ */
 
-interface ToolOutput {
-  readonly data: object;
-  /** What to put in the text content when the data is too long to read there. */
-  readonly text?: object;
-}
+/**
+ * @typedef {object} ToolOutput
+ * @property {object} data
+ * @property {object} [text] What to put in the text content when the data is too long to read there.
+ */
 
 const UNITS = "Amounts are decimal strings. A null means the value could not be read, never zero.";
 const AGE = "meta gives the block, the RPC, the Wall Street source and session, the time of the oldest Wall Street price used (equityAt) and the time of this answer (answeredAt).";
-const USD_SIZE = { type: "number", minimum: 10, maximum: 500_000 } as const;
+const USD_SIZE = { type: "number", minimum: 10, maximum: 500_000 };
 
-const TOOLS: readonly Tool[] = [
+/** @type {Tool[]} */
+const TOOLS = [
   {
     name: "get_stock_spreads",
     description:
@@ -88,7 +91,7 @@ const TOOLS: readonly Tool[] = [
       const data = await spreads(ctx, { usdSizeE6, symbols });
       // A token's symbol is free text chosen by whoever deployed it. Text that
       // is not a ticker never has a price, and is not handed to an agent to read.
-      const shown = (row: { symbol: string }) => isTicker(row.symbol);
+      const shown = (row) => isTicker(row.symbol);
       return { data: { ...data, stocks: data.stocks.filter(shown), unquoted: data.unquoted.filter(shown) } };
     },
   },
@@ -160,24 +163,44 @@ const TOOLS: readonly Tool[] = [
   },
 ];
 
-function only(args: Args, known: readonly string[]): void {
+/**
+ * @param {Args} args
+ * @param {string[]} known
+ */
+function only(args, known) {
   const extra = Object.keys(args).find((k) => !known.includes(k));
   if (extra !== undefined) {
     throw new ApiError("BAD_PARAM", `unknown argument ${JSON.stringify(extra.slice(0, 40))}; expected ${known.join(", ")}`);
   }
 }
 
-function ticker(value: unknown): string {
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function ticker(value) {
   if (typeof value !== "string") throw new ApiError("BAD_PARAM", "symbol is required and must be a string");
   return value;
 }
 
-function usdSize(value: unknown): bigint {
+/**
+ * @param {unknown} value
+ * @returns {bigint}
+ */
+function usdSize(value) {
   // String() gives back the decimal the caller wrote, so the amount is exact from here on.
   return parseUsdSize(typeof value === "number" ? String(value) : "");
 }
 
-function wholeNumber(name: string, value: unknown, min: number, max: number, fallback: number): number {
+/**
+ * @param {string} name
+ * @param {unknown} value
+ * @param {number} min
+ * @param {number} max
+ * @param {number} fallback
+ * @returns {number}
+ */
+function wholeNumber(name, value, min, max, fallback) {
   if (value === undefined) return fallback;
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
     throw new ApiError("BAD_PARAM", `${name} must be a whole number from ${min} to ${max}`);
@@ -185,8 +208,13 @@ function wholeNumber(name: string, value: unknown, min: number, max: number, fal
   return value;
 }
 
-/** Runs a tool and shapes its answer. Throws ApiError for a bad call. */
-async function callTool(ctx: ApiContext, name: unknown, args: unknown) {
+/**
+ * Runs a tool and shapes its answer. Throws ApiError for a bad call.
+ * @param {ApiContext} ctx
+ * @param {unknown} name
+ * @param {unknown} args
+ */
+async function callTool(ctx, name, args) {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) {
     const given = typeof name === "string" ? JSON.stringify(name.slice(0, 80)) : "none given";
@@ -202,8 +230,9 @@ async function callTool(ctx: ApiContext, name: unknown, args: unknown) {
   };
 }
 
-async function listTools(ctx: ApiContext) {
-  let tickers: string[] | null = null;
+/** @param {ApiContext} ctx */
+async function listTools(ctx) {
+  let tickers = null;
   try {
     const { stocks, unquoted } = await spreads(ctx, { usdSizeE6: DEFAULT_SIZE_E6, symbols: null });
     tickers = [...new Set([...stocks, ...unquoted].map((s) => s.symbol).filter(isTicker))].sort();
@@ -223,21 +252,48 @@ async function listTools(ctx: ApiContext) {
 // JSON-RPC
 // ---------------------------------------------------------------------------
 
-type Id = string | number | null;
+/** @typedef {string | number | null} Id */
 
-const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+/**
+ * @param {unknown} x
+ * @returns {x is Record<string, unknown>}
+ */
+const isObject = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+/**
+ * @param {unknown} body
+ * @param {number} [status]
+ * @param {Record<string, string>} [headers]
+ * @returns {Response}
+ */
+function json(body, status = 200, headers = {}) {
   return Response.json(body, { status, headers: { "cache-control": NO_STORE, ...headers } });
 }
 
-const rpcResult = (id: Id, result: unknown) => json({ jsonrpc: "2.0", id, result });
+/**
+ * @param {Id} id
+ * @param {unknown} result
+ */
+const rpcResult = (id, result) => json({ jsonrpc: "2.0", id, result });
 
-function rpcError(id: Id, code: number, message: string, status = 200, data?: object, headers?: Record<string, string>): Response {
+/**
+ * @param {Id} id
+ * @param {number} code
+ * @param {string} message
+ * @param {number} [status]
+ * @param {object} [data]
+ * @param {Record<string, string>} [headers]
+ * @returns {Response}
+ */
+function rpcError(id, code, message, status = 200, data, headers) {
   return json({ jsonrpc: "2.0", id, error: { code, message, ...(data ? { data } : {}) } }, status, headers);
 }
 
-function rpcCode(err: ApiError): number {
+/**
+ * @param {ApiError} err
+ * @returns {number}
+ */
+function rpcCode(err) {
   switch (err.code) {
     case "BAD_PARAM":
     case "BAD_SIZE":
@@ -250,16 +306,25 @@ function rpcCode(err: ApiError): number {
   }
 }
 
-/** For a failure before the message was read, so there is no id to answer to. */
-const refuse = (err: ApiError, headers?: Record<string, string>) =>
+/**
+ * For a failure before the message was read, so there is no id to answer to.
+ * @param {ApiError} err
+ * @param {Record<string, string>} [headers]
+ */
+const refuse = (err, headers) =>
   rpcError(null, rpcCode(err), err.message, STATUS[err.code], { code: err.code }, headers);
 
-async function answer(request: Request, ctx: ApiContext): Promise<Response> {
-  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+/**
+ * @param {Request} request
+ * @param {ApiContext} ctx
+ * @returns {Promise<Response>}
+ */
+async function answer(request, ctx) {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (mediaType !== "application/json") {
     return rpcError(null, INVALID_REQUEST, "Content-Type must be application/json", 415);
   }
-  let message: unknown;
+  let message;
   try {
     message = JSON.parse(await request.text());
   } catch {
@@ -307,8 +372,13 @@ async function answer(request: Request, ctx: ApiContext): Promise<Response> {
   }
 }
 
-/** A plain { name, arguments } body: the same tool result, without the JSON-RPC envelope. */
-async function answerDirect(ctx: ApiContext, body: Record<string, unknown>): Promise<Response> {
+/**
+ * A plain { name, arguments } body: the same tool result, without the JSON-RPC envelope.
+ * @param {ApiContext} ctx
+ * @param {Record<string, unknown>} body
+ * @returns {Promise<Response>}
+ */
+async function answerDirect(ctx, body) {
   try {
     return json(await callTool(ctx, body.name, body.arguments));
   } catch (err) {
@@ -320,11 +390,20 @@ async function answerDirect(ctx: ApiContext, body: Record<string, unknown>): Pro
   }
 }
 
-export const mcpPost = (request: Request) => serve(request, (ctx) => answer(request, ctx), refuse);
+/**
+ * @param {Request} request
+ * @param {Bindings} bindings
+ */
+export const mcpPost = (request, bindings) => serve(request, bindings, (ctx) => answer(request, ctx), refuse);
 
-export const mcpManifest = (request: Request) =>
+/**
+ * @param {Request} request
+ * @param {Bindings} bindings
+ */
+export const mcpManifest = (request, bindings) =>
   serve(
     request,
+    bindings,
     async () => {
       // A protocol client opening an event stream, which this server does not offer.
       if (/text\/event-stream/i.test(request.headers.get("accept") ?? "")) {

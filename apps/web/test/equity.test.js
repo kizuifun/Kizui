@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EquityUnavailableError, loadWallStreet, type EquityQuote, type EquitySource } from "../src/equity/index.ts";
-import { createYahooSource, parseYahoo } from "../src/equity/yahoo.ts";
+import { EquityUnavailableError, loadWallStreet } from "../src/equity/index.js";
+import { createYahooSource, parseYahoo } from "../src/equity/yahoo.js";
 
 const E18 = 10n ** 18n;
-const unix = (iso: string) => Date.parse(iso) / 1000;
+const unix = (iso) => Date.parse(iso) / 1000;
 const REGULAR_DATE = "Fri, 18 Dec 2026 16:00:00 GMT"; // 11:00 in New York
 const AT = unix("2026-12-18T15:59:58Z");
 const HOURS = {
@@ -13,7 +13,7 @@ const HOURS = {
 };
 
 /** A response body. The price is given as text so that it reaches the parser exactly as written. */
-function body(rows: Array<{ price: string } & Record<string, unknown>>): string {
+function body(rows) {
   const metas = rows.map(({ price, ...over }) => {
     const meta = { currency: "USD", instrumentType: "EQUITY", regularMarketTime: AT, currentTradingPeriod: HOURS, ...over };
     return `{"response":[{"meta":{"regularMarketPrice":${price},${JSON.stringify(meta).slice(1)}}]}`;
@@ -74,16 +74,16 @@ describe("parseYahoo", () => {
 describe("createYahooSource", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const stub = (answer: (tickers: string[]) => Response) => {
-    const asked: string[][] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      const tickers = new URL(url).searchParams.get("symbols")!.split(",");
+  const stub = (answer) => {
+    const asked = [];
+    vi.stubGlobal("fetch", async (url) => {
+      const tickers = new URL(url).searchParams.get("symbols").split(",");
       asked.push(tickers);
       return answer(tickers);
     });
     return asked;
   };
-  const ok = (tickers: string[]) =>
+  const ok = (tickers) =>
     new Response(body(tickers.map((symbol) => ({ symbol, price: "500.5" }))), { headers: { date: REGULAR_DATE } });
 
   it("sends only ticker-shaped symbols and maps class shares back", async () => {
@@ -109,8 +109,8 @@ describe("createYahooSource", () => {
 
 describe("loadWallStreet", () => {
   const now = Date.parse("2026-12-18T16:00:00Z");
-  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
-  const source = (quotes: Record<string, EquityQuote>): EquitySource => ({
+  const ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
+  const source = (quotes) => ({
     name: "fixture",
     fetchQuotes: async () => new Map(Object.entries(quotes)),
   });
@@ -124,7 +124,7 @@ describe("loadWallStreet", () => {
       ["FRESH", "STALE", "MISSING"],
       now,
     );
-    expect(w.quotes.get("FRESH")!.priceE18).toBe(E18);
+    expect(w.quotes.get("FRESH").priceE18).toBe(E18);
     expect(w.quotes.get("STALE")).toMatchObject({ priceE18: null, timestampIso: ago(16), session: "REGULAR" });
     expect(w.quotes.get("MISSING")).toMatchObject({ priceE18: null, session: "REGULAR" });
     // The age shown is that of prices in use, not of one that was thrown away.

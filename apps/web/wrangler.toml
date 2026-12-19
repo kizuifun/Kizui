@@ -1,0 +1,33 @@
+name = "kizui"
+main = "src/worker.js"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "kizui.fun", custom_domain = true }]
+
+# Puts the pages together in dist before every `wrangler dev` and `wrangler deploy`.
+[build]
+command = "node ../../scripts/build-html.js"
+watch_dir = ["pages", "partials", "public", "../../packages/sdk/src"]
+
+[dev]
+port = 3000
+
+# Pages are real files: /desk is dist/desk.html. Only the paths below go to the Worker first.
+[assets]
+directory = "dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+run_worker_first = ["/api", "/api/*", "/history/*", "/500", "/404", "/server-error", "/*.html", "/*/"]
+
+# The Hyperdrive config kizui-db. Both Workers use the same one.
+[[hyperdrive]]
+binding = "DB"
+id = "0aade6e8c56b4eed952196ee1bfb7770"
+
+[vars]
+CHAIN_ID = "4663"
+
+# Secret, if used: RPC_URLS.

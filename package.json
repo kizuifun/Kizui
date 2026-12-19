@@ -1,21 +1,23 @@
 {
   "name": "kizui",
   "private": true,
+  "type": "module",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc --build --force",
-    "lint": "npm run lint --workspace @kizui/web",
-    "migrate": "node scripts/migrate.mjs",
-    "discover": "node scripts/discover.mjs",
     "dev": "npm run dev --workspace @kizui/web",
-    "build": "npm run build --workspace @kizui/web",
-    "preview": "npm run preview --workspace @kizui/web",
-    "deploy": "npm run deploy --workspace @kizui/web"
+    "build": "node scripts/build-html.js",
+    "deploy": "npm run deploy --workspace @kizui/web",
+    "migrate": "node scripts/migrate.js",
+    "discover": "node scripts/discover.js",
+    "lint": "eslint .",
+    "test": "npm test --workspaces --if-present"
   },
   "devDependencies": {
-    "typescript": "~6.0.3"
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "wrangler": "^4.176.0"
   }
 }
