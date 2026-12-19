@@ -6,6 +6,7 @@ import { apart, LOOP, sizeOf, turnOf } from "../src/ui/dots.ts";
 import { amount, bps, feeTier, gasUsd, usd } from "../src/ui/figures.ts";
 import { pointsOf, scaleOf, unbroken } from "../src/ui/line.ts";
 import { fibonacciSphere, project, radiusFor } from "../src/ui/sphere.ts";
+import { decimalsOf } from "../src/ui/Trade.tsx";
 import { VERDICTS } from "../src/ui/verdict.ts";
 
 describe("verdicts", () => {
@@ -133,5 +134,17 @@ describe("history line", () => {
       expect(y(0)).toBeGreaterThan(0);
       expect(y(0)).toBeLessThan(100);
     }
+  });
+});
+
+describe("decimalsOf", () => {
+  it("reads a token's decimals from one amount written both ways", () => {
+    expect(decimalsOf("100.25", "100250000")).toBe(6);
+    expect(decimalsOf("0.641642396790831508", "641642396790831508")).toBe(18);
+    expect(decimalsOf("7", "7")).toBe(0);
+  });
+
+  it("refuses two amounts that differ", () => {
+    expect(() => decimalsOf("100", "99000000")).toThrow();
   });
 });

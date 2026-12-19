@@ -166,9 +166,9 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 .field input:focus, .field select:focus { outline: 2px solid var(--forest-soft); outline-offset: 0; border-color: var(--forest-soft); }
 .field input[aria-invalid="true"] { border-color: var(--bad); }
 .field input:disabled, .field select:disabled { opacity: .4; }
-.field .note { font-size: 13px; line-height: 1.4; color: var(--ink-dim); }
-.field .note.wrong { color: var(--ink); }
-.field .note.wrong::before { content: "!"; margin-right: var(--s-1); color: var(--bad); font: 500 13px/1 var(--mono); }
+.note { font-size: 13px; line-height: 1.4; color: var(--ink-dim); }
+.note.wrong { color: var(--ink); }
+.note.wrong::before { content: "!"; margin-right: var(--s-1); color: var(--bad); font: 500 13px/1 var(--mono); }
 /* Below 16px a phone zooms the page when the field is tapped. */
 @media (hover: none) { .field input, .field select { font-size: 16px; } }
 

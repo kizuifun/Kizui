@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useChainStatus } from "./data.ts";
 import { count } from "./figures.ts";
-import { Chevron, Logo } from "./Mark.tsx";
+import { Logo } from "./Mark.tsx";
 import { NAV, REPO_URL } from "./site.ts";
+import { WalletButton } from "./Wallet.tsx";
 
 const DISMISSED = "kizui:bar-dismissed";
 const SLIDES_PAST = 40;
@@ -107,10 +108,7 @@ export function Header() {
             </svg>
           </a>
         ) : null}
-        <Link href="/desk" className="btn primary">
-          Open the desk
-          <Chevron />
-        </Link>
+        <WalletButton />
         {/* Opens without a script too. */}
         <details className="menu" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary>Menu</summary>

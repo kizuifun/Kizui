@@ -12,7 +12,15 @@ export const NAV = [
 
 export const REPO_URL = "https://github.com/kizuifun/Kizui";
 
+/**
+ * Turns on Google sign-in and wallets that need a QR code. It is the public App
+ * ID of the Privy app, not its secret. While it is null neither is offered.
+ */
+export const PRIVY_APP_ID: string | null = "cmxu4350b00890hkzx42jr6nf";
+
 export const explorerAddress = (address: string) => `${robinhoodChain.explorerUrl}/address/${address}`;
+
+export const explorerTx = (hash: string) => `${robinhoodChain.explorerUrl}/tx/${hash}`;
 
 /** Every contract the site depends on. The stocks themselves are discovered, not listed. */
 export const CONTRACTS = [

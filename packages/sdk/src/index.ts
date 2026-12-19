@@ -69,6 +69,9 @@ export type {
   StockSellQuote,
 } from "./quote.js";
 
+export { executeRoute, isRejection, onRobinhoodChain, parseRouterCall, readHolding, switchToRobinhoodChain, TradeError } from "./trade.js";
+export type { Holding, RoutedTrade, TradeCode, TradeResult, TradeStep, WalletProvider } from "./trade.js";
+
 export { formatFixed, parseFixed } from "./format.js";
 export type { FormatOptions } from "./format.js";
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Copy } from "../../src/ui/Copy.tsx";
 import { Lattice } from "../../src/ui/Lattice.tsx";
-import { CONTRACTS, explorerAddress } from "../../src/ui/site.ts";
+import { CONTRACTS, explorerAddress, PRIVY_APP_ID } from "../../src/ui/site.ts";
 
 export const metadata: Metadata = { title: "Security" };
 
@@ -26,8 +26,16 @@ export default function SecurityPage() {
             <strong>No upgrade path.</strong> There is no proxy. The code that is deployed is the code that stays.
           </li>
           <li>
-            <strong>No access to anyone&apos;s funds.</strong> This site only reads. It never asks for a key, a signature or an approval.
+            <strong>No move without you.</strong> Connecting a wallet shares your address and nothing else. This site never asks for a key or a recovery phrase.
           </li>
+        </ul>
+
+        <h2>What happens when you trade</h2>
+        <ul>
+          <li>Your wallet first asks you to let KizuiRouter spend the token you pay with. The approval is for exactly the amount of that trade, never more.</li>
+          <li>The swap is then tried out without sending it. If it would fail, your wallet is not asked to sign it.</li>
+          <li>Your wallet asks you again, for the swap itself. If less than the minimum on the page would arrive, the contract undoes the swap and you only pay the gas.</li>
+          <li>If you stop between the two, nothing is swapped, but the approval for that amount stays until you use it or remove it in your wallet.</li>
         </ul>
 
         <h2>What the contract holds to</h2>
@@ -65,6 +73,9 @@ export default function SecurityPage() {
           <li>USDG and WETH are contracts that their own operators can upgrade. Kizui has no say in that.</li>
           <li>Each stock token is issued by someone else. Kizui checks that it behaves like a tokenized stock, not who stands behind it.</li>
           <li>Wall Street prices come from an outside provider and can be late. Every figure shows when its price was set.</li>
+          {PRIVY_APP_ID !== null && (
+            <li>If you sign in with Google, your wallet is made and kept by Privy, an outside company. Kizui never sees its key. You can export the key from the wallet window at any time.</li>
+          )}
           <li>KizuiRouter has been tested against a copy of the live chain. No outside audit of it has been published.</li>
         </ul>
       </main>

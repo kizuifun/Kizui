@@ -1,4 +1,4 @@
-import { Button, DataRows, Table, type Column } from "./components.tsx";
+import { DataRows, Table, type Column } from "./components.tsx";
 import { Copy } from "./Copy.tsx";
 import type { RoutePool, RouteQuote } from "./data.ts";
 import { amount, bps, feeTier, gasUsd, shortAddress, usd } from "./figures.ts";
@@ -10,7 +10,7 @@ import { VERDICTS } from "./verdict.ts";
 
 const none = (why: string) => <span className="dim">{why}</span>;
 
-const bestOf = (quote: RouteQuote) => quote.pools.find((p) => p.pool === quote.bestPool) ?? null;
+export const bestOf = (quote: RouteQuote) => quote.pools.find((p) => p.pool === quote.bestPool) ?? null;
 
 interface Reading {
   readonly word: string;
@@ -33,7 +33,7 @@ const BELOW: Reading = {
 };
 
 /** The API gives a verdict on buying. For a sale it gives a net spread, which falls on one side of Wall Street. */
-function readingOf(quote: RouteQuote): Reading {
+export function readingOf(quote: RouteQuote): Reading {
   if (quote.verdict) return VERDICTS[quote.verdict];
   const spread = bestOf(quote)?.netSpreadBps ?? null;
   if (spread === null) return VERDICTS.UNPRICED;
@@ -107,21 +107,6 @@ export function PoolTable({ quote, brief = false }: { quote: RouteQuote; brief?:
       rows={quote.pools}
       rowKey={(p) => p.pool}
     />
-  );
-}
-
-/** The button stays in view with the reason it cannot be used. */
-export function Execute({ quote }: { quote: RouteQuote }) {
-  const reading = readingOf(quote);
-  const why = reading === VERDICTS.PROFITABLE || reading === ABOVE ? [] : [reading.sentence];
-  why.push("This site does not connect to a wallet. Send the call below yourself.");
-  return (
-    <div className="execute">
-      <Button primary disabled aria-describedby="why-not">
-        {quote.side === "buy" ? "Buy" : "Sell"} {quote.symbol}
-      </Button>
-      <p id="why-not">{why.join(" ")}</p>
-    </div>
   );
 }
 

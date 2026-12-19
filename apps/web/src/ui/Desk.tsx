@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AsOf } from "./AsOf.tsx";
 import { Choice, Failed, Field, Loading, Select } from "./components.tsx";
 import { useRouteQuote, useSpreads, type RouteRequest } from "./data.ts";
-import { Execute, PoolTable, RouterCall, RouteVerdict } from "./Route.tsx";
+import { PoolTable, RouterCall, RouteVerdict } from "./Route.tsx";
+import { Execute, TradeProgress, useTrade } from "./Trade.tsx";
 import { Window } from "./Window.tsx";
 
 const MIN_SIZE_E6 = 10_000_000n;
@@ -41,6 +42,7 @@ export function Desk({ asked }: { asked: string | null }) {
   const [size, setSize] = useState("2500");
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [slippage, setSlippage] = useState("50");
+  const trade = useTrade();
 
   const symbols = useMemo(
     () => spreads.data && [...new Set([...spreads.data.stocks, ...spreads.data.unquoted].map((s) => s.symbol))].sort(),
@@ -84,6 +86,7 @@ export function Desk({ asked }: { asked: string | null }) {
           />
           <Field label="Slippage in basis points" figures value={slippage} onChange={(e) => setSlippage(e.target.value.trim())} hint="50 is half a percent" {...(badSlippage && { error: badSlippage })} />
         </form>
+        <TradeProgress progress={trade.progress} onClear={trade.clear} />
 
         {symbol === null && spreads.error ? (
           <Failed title="The stock list did not load" onRetry={spreads.retry}>
@@ -94,7 +97,7 @@ export function Desk({ asked }: { asked: string | null }) {
         ) : current ? (
           <div className="stack" aria-live="polite">
             <RouteVerdict quote={current} />
-            <Execute quote={current} />
+            <Execute quote={current} busy={trade.progress.at === "busy"} onSend={(q) => void trade.send(q)} />
             <PoolTable quote={current} />
             <AsOf from={quote} />
             <RouterCall quote={current} />

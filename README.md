@@ -261,6 +261,9 @@ forge test
 Searching the live chain is left out of `npm test`, because it takes minutes. Set
 `KIZUI_LIVE_RPC=1` to include it.
 
+The test that approves, buys and sells needs a local copy of the chain, so it is left
+out too. [`trade.fork.test.ts`](packages/sdk/test/trade.fork.test.ts) says how to run it.
+
 ## Deploy
 
 Both Workers run on Cloudflare and reach Postgres through a Hyperdrive binding named
@@ -289,8 +292,10 @@ the new address in [`chain.ts`](packages/sdk/src/chain.ts).
 
 - **Nothing here is financial advice.** A figure is a reading of one block and can be
   out of date by the next.
-- **The site does not trade.** It connects to no wallet and never asks for a key, a
-  signature or an approval.
+- **The site never holds a key.** It can send a swap to your own wallet, which asks you
+  first: once to approve exactly the amount of that trade, once for the swap.
+  With Google sign-in the wallet is made and kept by Privy, an outside company, and its
+  key can be exported at any time.
 - **Wall Street prices come from an outside provider** and can be late. During the
   regular session a price older than 15 minutes is not used.
 - **A dollar of USDG is counted as one US dollar.**

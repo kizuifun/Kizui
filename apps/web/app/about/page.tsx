@@ -15,7 +15,7 @@ const COSTS = [
 ] as const;
 
 const LIMITS = [
-  ["No custody", "Nobody at Kizui holds your tokens. This site only reads, and never asks for a key, a signature or an approval."],
+  ["No custody", "Nobody at Kizui holds your tokens. They move only when you confirm it in your own wallet, and the site never asks for a key."],
   ["No admin keys", "The router has no owner, no pause switch, no fee setting and no rescue function."],
   ["No upgrade path", "There is no proxy. The code that is deployed is the code that stays."],
   ["No guesses", "When a price cannot be read, the page says so. It never shows a zero in its place."],
