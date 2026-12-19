@@ -356,13 +356,13 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 /* ---------------------------------------------------------- responsive */
 
 @media (max-width: 1100px) {
+  .header, .wide-nav { gap: 12px; }
   .docs { grid-template-columns: minmax(0, 68ch); }
   .table th, .table td { padding-right: 10px; }
 }
 @media (max-width: 900px) {
   .guides, .wide-nav { display: none; }
   .menu { display: block; }
-  .header { gap: 12px; }
   .tape { --per: 1; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .footer { grid-template-columns: 1fr 1fr; }
@@ -387,7 +387,7 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
   .board-section, .about > section, #tape, #steps { padding-block: var(--s-8); }
 }
 @media (max-width: 640px) {
-  /* The footer carries the block and the repository link on every page. */
+  /* The footer carries the block and these links on every page. */
   .header .block, .header .icon-link, .wallet-button .long { display: none; }
   .wallet-button { margin-left: auto; }
   :root { --hw: min(84vw, 360px); --edge: 16px; }

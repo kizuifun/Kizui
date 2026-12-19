@@ -12,6 +12,8 @@ export const NAV = [
 
 export const REPO_URL = "https://github.com/kizuifun/Kizui";
 
+export const X_URL = "https://x.com/Kizui_fun";
+
 /**
  * Turns on Google sign-in and wallets that need a QR code. It is the public App
  * ID of the Privy app, not its secret. While it is null neither is offered.

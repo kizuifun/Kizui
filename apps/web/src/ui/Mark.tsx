@@ -28,3 +28,12 @@ export function Chevron() {
     </svg>
   );
 }
+
+/** The logo of X, in the colour of the text around it. */
+export function XIcon({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M18.3 2H21.6L14.4 10.3L22.9 22H16.2L11 15.1L5 22H1.7L9.4 13.1L1.2 2H8.1L12.8 8.3L18.3 2ZM17.2 20H19L7 3.9H5.1L17.2 20Z" />
+    </svg>
+  );
+}

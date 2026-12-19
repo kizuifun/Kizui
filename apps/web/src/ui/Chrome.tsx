@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useChainStatus } from "./data.ts";
 import { count } from "./figures.ts";
-import { Logo } from "./Mark.tsx";
-import { NAV, REPO_URL } from "./site.ts";
+import { Logo, XIcon } from "./Mark.tsx";
+import { NAV, REPO_URL, X_URL } from "./site.ts";
 import { WalletButton } from "./Wallet.tsx";
 
 const DISMISSED = "kizui:bar-dismissed";
@@ -98,6 +98,9 @@ export function Header() {
           <Links path={path} />
         </nav>
         <Block />
+        <a href={X_URL} className="icon-link" aria-label="Kizui on X">
+          <XIcon size={18} />
+        </a>
         {REPO_URL ? (
           <a href={REPO_URL} className="icon-link" aria-label="Kizui on GitHub">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
