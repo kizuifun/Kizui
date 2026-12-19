@@ -9,33 +9,39 @@ import { shortAddress } from "./figures.ts";
 import { explorerAddress, PRIVY_APP_ID } from "./site.ts";
 import { askPrivy, connect, disconnect, openWallet, switchChain, useHolding, useWallet, GOOGLE, type Connection, type HoldingState, type WalletState } from "./wallet.ts";
 
-/** Wallets to offer where none was found. `app` opens this page inside the wallet's own browser, for a phone. */
+const GOOGLE_ICON = "/wallets/google.png";
+
+/** Wallets to offer where none was found. The icons are the makers' own, from their app store pages. `app` opens this page inside the wallet's own browser, for a phone. */
 const KNOWN = [
   {
     id: "io.metamask",
+    icon: "/wallets/metamask.png",
     name: "MetaMask",
     get: "https://metamask.io/download",
     app: (url: URL) => `https://metamask.app.link/dapp/${url.host}${url.pathname}${url.search}`,
   },
   {
     id: "com.coinbase.wallet",
+    icon: "/wallets/coinbase.png",
     name: "Coinbase Wallet",
     get: "https://www.coinbase.com/wallet/downloads",
     app: (url: URL) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(url.href)}`,
   },
   {
     id: "com.trustwallet.app",
+    icon: "/wallets/trust.png",
     name: "Trust Wallet",
     get: "https://trustwallet.com/download",
     app: (url: URL) => `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(url.href)}`,
   },
   {
     id: "com.okex.wallet",
+    icon: "/wallets/okx.png",
     name: "OKX Wallet",
     get: "https://web3.okx.com/download",
     app: (url: URL) => `https://web3.okx.com/download?deeplink=${encodeURIComponent(`okx://wallet/dapp/url?dappUrl=${encodeURIComponent(url.href)}`)}`,
   },
-  { id: "io.rabby", name: "Rabby", get: "https://rabby.io/", app: null },
+  { id: "io.rabby", icon: "/wallets/rabby.png", name: "Rabby", get: "https://rabby.io/", app: null },
 ] as const;
 
 /** Loaded when it is first needed. */
@@ -56,7 +62,7 @@ export function holdingText({ holding, failed }: HoldingState, unit: string, pla
 function WalletIcon({ icon, name }: { icon: string | null; name: string }) {
   return (
     <span className="wallet-icon" aria-hidden="true">
-      {/* The wallet's own icon, a data URI it handed over. */}
+      {/* From public/wallets, or a data URI the wallet handed over. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {icon ? <img src={icon} alt="" width={28} height={28} /> : name.charAt(0)}
     </span>
@@ -71,6 +77,7 @@ function ChooseWallet({ found, asking }: Pick<WalletState, "found" | "asking">) 
       {PRIVY_APP_ID !== null && (
         <div className="wallet-first">
           <Button primary disabled={asking !== null} onClick={() => askPrivy("google")}>
+            <WalletIcon icon={GOOGLE_ICON} name="Google" />
             {asking === GOOGLE ? "Opening" : "Continue with Google"}
           </Button>
           <p className="note">No wallet yet? Sign in with Gmail and Privy makes one for you.</p>
@@ -98,7 +105,7 @@ function ChooseWallet({ found, asking }: Pick<WalletState, "found" | "asking">) 
             {others.map((k) => (
               <li key={k.id}>
                 <a href={touch && k.app ? k.app(new URL(location.href)) : k.get} {...(!touch && { target: "_blank", rel: "noreferrer" })}>
-                  <WalletIcon icon={null} name={k.name} />
+                  <WalletIcon icon={k.icon} name={k.name} />
                   <span>{k.name}</span>
                   <span className="dim">{touch ? "Open" : "Install"}</span>
                 </a>
@@ -130,7 +137,7 @@ function Connected({ connection }: { connection: Connection }) {
   return (
     <>
       <div className="account">
-        <WalletIcon icon={connection.icon} name={connection.name} />
+        <WalletIcon icon={connection.id === GOOGLE ? GOOGLE_ICON : connection.icon} name={connection.name} />
         <span className="address">
           <a href={explorerAddress(connection.account)} title={connection.account}>
             {shortAddress(connection.account)}
