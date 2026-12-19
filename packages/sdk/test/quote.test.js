@@ -201,7 +201,7 @@ describe("provenance", () => {
     await expect(quoteSell({ ...base, stock, wallSt })).rejects.toThrow(ProvenanceError);
   });
 
-  it("covers every function quote.ts exports", () => {
+  it("covers every function quote.js exports", () => {
     const functions = Object.entries(quoteModule)
       .filter(([name, value]) => typeof value === "function" && !name.endsWith("Error"))
       .map(([name]) => name)

@@ -63,8 +63,7 @@ async function fetchBatch(tickers) {
 }
 
 /**
- * The reviver's third argument carries a number exactly as it was written. Not yet in the
- * TypeScript library.
+ * The reviver's third argument carries a number exactly as it was written.
  * @typedef {(key:string, value:unknown, context?:{ source?:string }) => unknown} SourceReviver
  */
 const parseJson = JSON.parse;

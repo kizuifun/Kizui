@@ -1,17 +1,18 @@
 import { createKizuiClient } from "@kizui/sdk";
-import { openDb, rollupStockQuotes } from "../../web/src/db.ts";
-import { createEquitySource } from "../../web/src/equity/index.ts";
-import { describeError, parseRpcUrls } from "../../web/src/rpc.ts";
-import { takeSnapshot } from "./snapshot.ts";
+import { openDb, rollupStockQuotes } from "../../web/src/db.js";
+import { createEquitySource } from "../../web/src/equity/index.js";
+import { describeError, parseRpcUrls } from "../../web/src/rpc.js";
+import { takeSnapshot } from "./snapshot.js";
 
-interface Env {
-  readonly DB: { readonly connectionString: string };
-  readonly RPC_URLS?: string;
-}
+/**
+ * @typedef {object} Env
+ * @property {{ connectionString:string }} DB
+ * @property {string} [RPC_URLS]
+ */
 
 export default {
   /** Every five minutes. A failure is logged and nothing is written: a missing snapshot is honest. */
-  async scheduled(controller: { readonly scheduledTime: number }, env: Env): Promise<void> {
+  async scheduled(controller, env) {
     const sql = openDb(env.DB);
     try {
       const client = createKizuiClient({ rpcUrls: parseRpcUrls(env.RPC_URLS) });
@@ -37,7 +38,7 @@ export default {
   },
 
   /** Not an endpoint. */
-  async fetch(): Promise<Response> {
+  async fetch() {
     return new Response("Not found", { status: 404 });
   },
 };

@@ -1,18 +1,23 @@
-import {
-  discoverStocks,
-  isRpcRefusal,
-  readStocks,
-  type KizuiClient,
-  type KnownPool,
-  type ScannedDiscovery,
-  type StockBuyQuote,
-} from "@kizui/sdk";
-import { getUniverse, saveSnapshot, type Db, type NewQuote, type SkippedQuote } from "../../web/src/db.ts";
-import { loadWallStreet, type EquitySource } from "../../web/src/equity/index.ts";
-import { DEFAULT_SIZE_E6, describeSpreads, quoteUniverse } from "../../web/src/market.ts";
-import { describeError, rpcLabel } from "../../web/src/rpc.ts";
+import { discoverStocks, isRpcRefusal, readStocks } from "@kizui/sdk";
+import { getUniverse, saveSnapshot } from "../../web/src/db.js";
+import { loadWallStreet } from "../../web/src/equity/index.js";
+import { DEFAULT_SIZE_E6, describeSpreads, quoteUniverse } from "../../web/src/market.js";
+import { describeError, rpcLabel } from "../../web/src/rpc.js";
 
-function toRow(q: StockBuyQuote): NewQuote {
+/**
+ * @import { KizuiClient } from "@kizui/sdk/client.js"
+ * @import { KnownPool } from "@kizui/sdk/types.js"
+ * @import { ScannedDiscovery } from "@kizui/sdk/discovery.js"
+ * @import { StockBuyQuote } from "@kizui/sdk/quote.js"
+ * @import { Db, NewQuote, SkippedQuote } from "../../web/src/db.js"
+ * @import { EquitySource } from "../../web/src/equity/index.js"
+ */
+
+/**
+ * @param {StockBuyQuote} q
+ * @returns {NewQuote}
+ */
+function toRow(q) {
   return {
     symbol: q.stock.symbol,
     token_address: q.stock.address,
@@ -28,25 +33,31 @@ function toRow(q: StockBuyQuote): NewQuote {
   };
 }
 
-export interface SnapshotResult {
-  readonly id: bigint | null;
-  readonly blockNumber: bigint;
-  readonly stored: number;
-  readonly profitable: number;
-  /** Discovered stocks with no row in this snapshot, and why. */
-  readonly skipped: readonly SkippedQuote[];
-  /** Why the RPC would not search for new pools; null when it did. */
-  readonly searchRefused: string | null;
-}
+/**
+ * @typedef {object} SnapshotResult
+ * @property {bigint | null} id
+ * @property {bigint} blockNumber
+ * @property {number} stored
+ * @property {number} profitable
+ * @property {SkippedQuote[]} skipped Discovered stocks with no row in this snapshot, and why.
+ * @property {string | null} searchRefused Why the RPC would not search for new pools; null when it did.
+ */
 
-type Universe = { readonly pools: readonly KnownPool[]; readonly scannedTo: bigint };
+/**
+ * @typedef {object} Universe
+ * @property {KnownPool[]} pools
+ * @property {bigint} scannedTo
+ */
 
 /**
  * The tradable stocks, with any pool created since the last search. Some RPC
  * plans serve everything but that search. The known pools are then read alone,
  * and scannedTo stays where it was so a later search misses nothing.
+ * @param {KizuiClient} client
+ * @param {Universe} since
+ * @returns {Promise<{ discovery:ScannedDiscovery, refused:string | null }>}
  */
-async function findStocks(client: KizuiClient, since: Universe): Promise<{ discovery: ScannedDiscovery; refused: string | null }> {
+async function findStocks(client, since) {
   try {
     return { discovery: await discoverStocks(client, { ttlMs: 0, since }), refused: null };
   } catch (err) {
@@ -58,8 +69,12 @@ async function findStocks(client: KizuiClient, since: Universe): Promise<{ disco
 /**
  * Takes one snapshot. Every read comes first and the single write last, so
  * any failure on the way leaves the database exactly as it was.
+ * @param {Db} sql
+ * @param {KizuiClient} client
+ * @param {EquitySource} source
+ * @returns {Promise<SnapshotResult>}
  */
-export async function takeSnapshot(sql: Db, client: KizuiClient, source: EquitySource): Promise<SnapshotResult> {
+export async function takeSnapshot(sql, client, source) {
   const since = await getUniverse(sql);
   if (!since) throw new Error("no stocks have been discovered yet: run npm run discover once");
 

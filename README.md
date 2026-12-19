@@ -26,7 +26,7 @@ The same stock can have two prices: one in a Uniswap pool on
 on Wall Street. Kizui reads both, takes off every cost of trading, and shows what
 is left. Often that is negative, and then it says so.
 
-This repository holds all of it: an immutable router contract, a TypeScript SDK, a
+This repository holds all of it: an immutable router contract, a JavaScript SDK, a
 website with a JSON API, and an endpoint for agents.
 
 ## Contents
@@ -162,7 +162,7 @@ curl -sS -X POST https://kizui.fun/api/mcp -H "Content-Type: application/json" \
 quotes. It is built on [viem](https://viem.sh). It is not published to npm; the
 other packages here use it as the workspace `@kizui/sdk`.
 
-```ts
+```js
 import { createKizuiClient, formatFixed, readNetworkStatus, robinhoodChain } from "@kizui/sdk";
 
 const client = createKizuiClient(); // the chain's public RPC, unless you pass rpcUrls
@@ -172,7 +172,7 @@ console.log(blockNumber, formatFixed(ethUsdE18, 18, { maxFraction: 2 }));
 console.log(robinhoodChain.kizuiRouter);
 ```
 
-[`chain.ts`](packages/sdk/src/chain.ts) is the only file in the repository that
+[`chain.js`](packages/sdk/src/chain.js) is the only file in the repository that
 other code takes an address from.
 
 ## How it fits together
@@ -190,19 +190,27 @@ flowchart LR
 
 ```
 contracts/          KizuiRouter, its deploy script and its tests (Foundry)
-packages/sdk/       discovery, quotes and formatting (TypeScript, viem)
-apps/web/           the website, the API and the MCP endpoint (Next.js on Cloudflare Workers)
+packages/sdk/       discovery, quotes and formatting (plain JavaScript, viem)
+apps/web/           the website, the API and the MCP endpoint, in one Cloudflare Worker
+  pages/            one HTML file for each page
+  partials/         what the pages share: head, header, footer, mark
+  public/           scripts, styles, fonts and logos, as the browser gets them
+  src/              the Worker
 apps/snapshotter/   the Worker that stores a snapshot every five minutes
 migrations/         the PostgreSQL schema, applied in order
-scripts/            migrate, discover, and queries to check the database
+scripts/            build-html, migrate, discover, and queries to check the database
 ```
 
 The pages are `/`, `/desk`, `/dislocations`, `/history`, `/mcp`, `/docs`, `/security`
 and `/about`. Every figure on them comes from the API; no page computes a price.
 `/styleguide` shows the components they are built from.
 
-The website's Worker answers `/api` itself, in [`direct.ts`](apps/web/src/direct.ts), and passes
-every other request to Next.js.
+There is no framework, no TypeScript and no bundler for our own code. The pages are HTML, the
+scripts are ES modules and the types are JSDoc comments. The [build](scripts/build-html.js)
+writes the partials into the pages, makes scripts and styles smaller, and packs the two npm
+packages that the browser needs: viem and Privy. Both load only when somebody uses a wallet.
+[`worker.js`](apps/web/src/worker.js) answers `/api`; Cloudflare serves the rest as files.
+[MIGRATION.md](MIGRATION.md) says where each file of the earlier version went.
 
 Five-minute readings are kept for seven days. Older ones become one row an hour.
 
@@ -211,13 +219,12 @@ Five-minute readings are kept for seven days. Older ones become one row an hour.
 You need Node.js 22.19 or newer, npm and a PostgreSQL database. The contracts also
 need [Foundry](https://getfoundry.sh).
 
-**1. Get the code.** `npm run typecheck` also builds the SDK, which the rest needs.
+**1. Get the code.**
 
 ```sh
 git clone --recurse-submodules https://github.com/kizuifun/Kizui.git
 cd Kizui
 npm install
-npm run typecheck
 ```
 
 **2. Fill the database.** The first `discover` searches the whole chain and takes
@@ -249,9 +256,8 @@ list of RPC URLs tried in order. Without it the public RPC is used.
 ## Checks
 
 ```sh
-npm run typecheck
 npm run lint
-npm test --workspaces --if-present
+npm test
 npm run build
 ```
 
@@ -266,14 +272,14 @@ Searching the live chain is left out of `npm test`, because it takes minutes. Se
 `KIZUI_LIVE_RPC=1` to include it.
 
 The test that approves, buys and sells needs a local copy of the chain, so it is left
-out too. [`trade.fork.test.ts`](packages/sdk/test/trade.fork.test.ts) says how to run it.
+out too. [`trade.fork.test.js`](packages/sdk/test/trade.fork.test.js) says how to run it.
 
 ## Deploy
 
 Both Workers run on Cloudflare and reach Postgres through a Hyperdrive binding named
 `DB`. To run your own, change the Hyperdrive id and the domain in
-[`apps/web/wrangler.jsonc`](apps/web/wrangler.jsonc), and the id in
-[`apps/snapshotter/wrangler.jsonc`](apps/snapshotter/wrangler.jsonc).
+[`apps/web/wrangler.toml`](apps/web/wrangler.toml), and the id in
+[`apps/snapshotter/wrangler.toml`](apps/snapshotter/wrangler.toml).
 
 ```sh
 npm run migrate                                   # the database schema, first
@@ -291,7 +297,7 @@ and then to add new ones.
 The router has no upgrade path, so a change to it means a new deployment. Its
 [deploy script](contracts/script/DeployKizuiRouter.s.sol) reads its four addresses
 from the environment and only simulates unless you add `--broadcast`. Afterwards, put
-the new address in [`chain.ts`](packages/sdk/src/chain.ts).
+the new address in [`chain.js`](packages/sdk/src/chain.js).
 
 ## What to know before you rely on it
 

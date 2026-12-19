@@ -1,19 +1,5 @@
 import { robinhoodChain } from "@kizui/sdk/chain.js";
 
-export const NAV = [
-  ["/desk", "Desk"],
-  ["/dislocations", "Dislocations"],
-  ["/history", "History"],
-  ["/mcp", "MCP"],
-  ["/docs", "Docs"],
-  ["/security", "Security"],
-  ["/about", "About"],
-];
-
-export const REPO_URL = "https://github.com/kizuifun/Kizui";
-
-export const X_URL = "https://x.com/Kizui_fun";
-
 /**
  * Turns on sign-in with Google or by email. It is the public App
  * ID of the Privy app, not its secret. While it is null it is not offered.

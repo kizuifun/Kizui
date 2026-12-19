@@ -77,6 +77,7 @@ What the new stack is:
 | `src/ui/figures.ts` | Exact decimal strings to display text | `public/js/format.js` |
 | `src/ui/PriceChart.tsx`, `SpreadLine.tsx`, `line.ts` | The charts | `public/js/chart.js`, `line.js` |
 | `src/ui/Route.tsx`, `RoutePanel.tsx`, `TradeLinks.tsx` | One stock's routes | `public/js/route.js` |
+| `src/ui/*` (all), React itself | Making and changing elements | `public/js/dom.js` |
 | `src/ui/components.tsx`, `AsOf.tsx`, `Window.tsx`, `Copy.tsx` | Tables, panels, badges, notices | `public/js/parts.js`, `copy.js` |
 | `src/ui/motion.tsx`, `frame.ts` | Reveals, numbers that change, the frame loop | `public/js/motion.js`, `frame.js` |
 | `src/ui/Lattice.tsx`, `geometry.ts` | The background | `public/js/lattice.js`, `geometry.js` |
@@ -91,3 +92,11 @@ What the new stack is:
 | `src/index.ts` | Runs every five minutes | `src/index.js` |
 | `src/snapshot.ts` | Takes and stores one snapshot | `src/snapshot.js` |
 | `wrangler.jsonc` | Worker settings | `wrangler.toml` |
+
+## The root
+
+| Before | What it does | Now |
+| --- | --- | --- |
+| `tsconfig.json`, `tsconfig.base.json` | Compiler settings | gone |
+| `apps/web/eslint.config.mjs` | Lint rules, from the framework's presets | `eslint.config.js`, its own rules for the whole repository |
+| `scripts/migrate.mjs`, `scripts/discover.mjs` | Database schema; first search of the chain | `scripts/migrate.js`, `scripts/discover.js` |

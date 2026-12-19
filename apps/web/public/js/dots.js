@@ -33,7 +33,7 @@ export function hash(a, b) {
  * @param {number} x
  * @returns {number}
  */
-export function smooth(from, to, x) {
+function smooth(from, to, x) {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
 }
