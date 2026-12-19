@@ -178,6 +178,27 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 .address { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1); font: 400 13px/1.5 var(--mono); }
 .address a { overflow-wrap: anywhere; min-width: 0; }
 
+/* --------------------------------------------------------------- about */
+
+.opening { display: grid; justify-items: center; padding: calc(var(--bar) + var(--head) + var(--s-6)) 0 var(--s-8); text-align: center; }
+.opening > :not(.meet) { margin-inline: var(--edge); }
+.opening h1 { font-size: clamp(36px, 6vw, 72px); }
+.opening h1 > span { display: block; }
+.opening .lead { max-width: 56ch; margin-block: var(--s-2) var(--s-3); text-wrap: balance; }
+.opening .line { justify-content: center; }
+.opening .btn { height: 36px; padding: 0 var(--s-3); }
+.meet { display: block; width: 100%; height: clamp(280px, 48vh, 520px); margin-top: var(--s-3); pointer-events: none; }
+
+.about > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-12) calc(var(--guide) + var(--s-3)); border-top: 1px solid var(--line); }
+.about h2 { font-size: clamp(28px, 4vw, 40px); }
+.about section > p { margin-top: calc(var(--s-2) * -1); color: var(--cream-dim); font-size: 17px; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-4) var(--s-6); }
+.points.four, .doors { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.points p { margin-top: var(--s-1); color: var(--cream-dim); }
+.doors { display: grid; gap: var(--s-3); }
+.doors .rv { display: grid; }
+.doors p { margin-top: var(--s-1); color: var(--cream-dim); }
+
 /* ------------------------------------------------------------ 404, 500 */
 
 .error-page { display: grid; align-content: center; justify-items: center; gap: var(--s-3); padding: calc(var(--bar) + var(--head) + var(--s-6)) var(--edge) var(--s-8); text-align: center; }
@@ -297,6 +318,7 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
   .tape { --per: 1; }
   .tiles { grid-template-columns: 1fr 1fr; }
   #tape > *, #steps > h2 { margin-inline: var(--edge); }
+  .about > section { padding-inline: var(--edge); }
   .track { transform: translateX(calc(var(--i, 0) * -88cqw)); }
   .step { flex-basis: 88cqw; padding: 0 var(--edge); }
   .step-controls { margin-inline: var(--edge); }

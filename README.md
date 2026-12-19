@@ -102,8 +102,8 @@ curl -sS -X POST localhost:3000/api/mcp -H "Content-Type: application/json" \
 
 ## Pages
 
-`/`, `/desk`, `/dislocations`, `/history/[symbol]`, `/mcp`, `/docs` and
-`/security`. Every figure on them comes from the API above; no page computes a
+`/`, `/desk`, `/dislocations`, `/history/[symbol]`, `/mcp`, `/docs`,
+`/security` and `/about`. Every figure on them comes from the API above; no page computes a
 price. `/styleguide` shows the components they are built from.
 
 Two values are set by hand when they exist: `robinhoodChain.kizuiRouter` in

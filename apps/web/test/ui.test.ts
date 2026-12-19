@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { falloff, FAMILIES, GAP, lineRange, lineSpan, type Box } from "../src/ui/geometry.ts";
 import type { History } from "../src/ui/data.ts";
+import { apart, LOOP, sizeOf, turnOf } from "../src/ui/dots.ts";
 import { amount, bps, feeTier, gasUsd, usd } from "../src/ui/figures.ts";
 import { pointsOf, scaleOf, unbroken } from "../src/ui/line.ts";
 import { fibonacciSphere, project, radiusFor } from "../src/ui/sphere.ts";
@@ -52,6 +53,28 @@ describe("lattice", () => {
 
   it("falls off from one to nothing", () => {
     expect([falloff(0, 160), falloff(80, 160), falloff(160, 160), falloff(500, 160)]).toEqual([1, 0.5, 0, 0]);
+  });
+});
+
+describe("dots", () => {
+  it("start and end the loop with the mark whole, and part it in between", () => {
+    for (const half of ["left", "right"] as const) {
+      expect([apart(half, 0), apart(half, 9), apart(half, LOOP)]).toEqual([0, 1, 0]);
+    }
+  });
+
+  it("each take their turn somewhere between the start and the end of a change", () => {
+    for (let row = 0; row < 60; row++) {
+      for (let column = 0; column < 200; column++) {
+        const turn = turnOf(column, row);
+        expect(turn >= 0 && turn < 1).toBe(true);
+      }
+    }
+  });
+
+  it("come in a few sizes, from none to full", () => {
+    expect([sizeOf(0), sizeOf(0.1), sizeOf(1), sizeOf(1.2)]).toEqual([0, 0, 1, 1]);
+    expect(new Set(Array.from({ length: 101 }, (_, i) => sizeOf(i / 100))).size).toBe(5);
   });
 });
 

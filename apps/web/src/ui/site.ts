@@ -7,6 +7,7 @@ export const NAV = [
   ["/mcp", "MCP"],
   ["/docs", "Docs"],
   ["/security", "Security"],
+  ["/about", "About"],
 ] as const;
 
 export const REPO_URL = "https://github.com/kizuifun/Kizui";
