@@ -106,7 +106,6 @@ code { font-size: .92em; overflow-wrap: anywhere; }
 .execute p { flex: 1 1 280px; }
 .panel > .rows + .execute { margin-top: var(--s-3); }
 .execute + .note { margin-top: var(--s-2); }
-.trade { margin-bottom: var(--s-4); }
 .trade.done { border-color: var(--good); }
 .trade.failed { border-color: var(--bad); }
 .trade .line { margin-top: var(--s-2); align-items: center; }
@@ -185,13 +184,13 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 .price-head .stock-logo { --logo: 40px; }
 .price-head legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .price-chart .plot { height: 220px; }
-.controls + .price-chart { margin-block: var(--s-3); }
 h2.chart-title { font-size: 24px; }
 
 .with-logo { display: inline-flex; align-items: center; gap: .5em; min-width: 0; max-width: 100%; }
 .stock-logo { --logo: 24px; display: inline-grid; place-items: center; flex: none; width: var(--logo); height: var(--logo); overflow: hidden; border: 1px solid var(--line); border-radius: 24%; background: var(--panel-2); color: var(--forest); font: 600 calc(var(--logo) / 2)/1 var(--ui); letter-spacing: 0; }
 .stock-logo img { display: block; width: 100%; height: 100%; }
 .table .with-logo { vertical-align: middle; }
+.row:has(.with-logo) { align-items: center; }
 h1.with-logo { display: flex; justify-content: center; gap: .3em; }
 h1 .stock-logo { --logo: clamp(36px, 6vw, 60px); }
 .as-table .plain { margin-top: var(--s-2); max-width: 420px; }

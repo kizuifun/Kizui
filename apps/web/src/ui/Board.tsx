@@ -8,6 +8,7 @@ import { amount, bps, count, feeTier, usd } from "./figures.ts";
 import { StockLogo } from "./Logo.tsx";
 import { Num } from "./motion.tsx";
 import { PriceChart } from "./PriceChart.tsx";
+import { TradeLinks } from "./TradeLinks.tsx";
 import type { useApi } from "./useApi.ts";
 import { FILTERS, NOTHING, VERDICTS, type Filter } from "./verdict.ts";
 import { Window } from "./Window.tsx";
@@ -90,7 +91,6 @@ function Row({ stock, copy, chosen, onChoose }: { stock: Stock; copy: boolean; c
 }
 
 function Reader({ stock, size }: { stock: Stock; size: Spreads["usdSize"] }) {
-  const symbol = encodeURIComponent(stock.symbol);
   return (
     <>
       <div className="board-head">
@@ -98,6 +98,7 @@ function Reader({ stock, size }: { stock: Stock; size: Spreads["usdSize"] }) {
         <VerdictBadge verdict={stock.verdict} />
       </div>
       <PriceChart key={stock.symbol} symbol={stock.symbol} />
+      <TradeLinks symbol={stock.symbol} />
       <p className="panel">{VERDICTS[stock.verdict].sentence}</p>
       <DataRows
         rows={[
@@ -110,14 +111,6 @@ function Reader({ stock, size }: { stock: Stock; size: Spreads["usdSize"] }) {
         ]}
       />
       <p className="dim">Buying {usd(size)} through its best pool.</p>
-      <div className="line">
-        <Link className="btn primary" href={`/desk?symbol=${symbol}`}>
-          Open on the desk
-        </Link>
-        <Link className="btn" href={`/history/${symbol}`}>
-          See history
-        </Link>
-      </div>
     </>
   );
 }

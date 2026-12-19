@@ -37,11 +37,11 @@ function useSettled<T>(value: T): T {
   return settled;
 }
 
-export function Desk({ asked }: { asked: string | null }) {
+export function Desk({ asked, askedSide }: { asked: string | null; askedSide: "buy" | "sell" }) {
   const spreads = useSpreads();
   const [chosen, setChosen] = useState(asked);
   const [size, setSize] = useState("2500");
-  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [side, setSide] = useState(askedSide);
   const [slippage, setSlippage] = useState("50");
   const trade = useTrade();
 
@@ -87,30 +87,35 @@ export function Desk({ asked }: { asked: string | null }) {
           />
           <Field label="Slippage in basis points" figures value={slippage} onChange={(e) => setSlippage(e.target.value.trim())} hint="50 is half a percent" {...(badSlippage && { error: badSlippage })} />
         </form>
-        {symbol !== null && <PriceChart key={symbol} symbol={symbol} />}
-        <TradeProgress progress={trade.progress} onClear={trade.clear} />
-
-        {symbol === null && spreads.error ? (
-          <Failed title="The stock list did not load" onRetry={spreads.retry}>
-            {spreads.error.message}
-          </Failed>
-        ) : badSize || badSlippage ? (
-          <p className="dim">Fix the field marked above to get a quote.</p>
-        ) : current ? (
-          <div className="stack" aria-live="polite">
-            <RouteVerdict quote={current} />
-            <Execute quote={current} busy={trade.progress.at === "busy"} onSend={(q) => void trade.send(q)} />
-            <PoolTable quote={current} />
-            <AsOf from={quote} />
-            <RouterCall quote={current} />
+        <div className="stack">
+          <TradeProgress progress={trade.progress} onClear={trade.clear} />
+          <div aria-live="polite">
+            {current ? (
+              <Execute quote={current} busy={trade.progress.at === "busy"} onSend={(q) => void trade.send(q)} />
+            ) : symbol === null && spreads.error ? (
+              <Failed title="The stock list did not load" onRetry={spreads.retry}>
+                {spreads.error.message}
+              </Failed>
+            ) : badSize || badSlippage ? (
+              <p className="dim">Fix the field marked above to get a quote.</p>
+            ) : quote.error && key === settled ? (
+              <Failed title="The quote did not load" onRetry={quote.retry}>
+                {quote.error.message}
+              </Failed>
+            ) : (
+              <Loading what="the quote" rows={5} />
+            )}
           </div>
-        ) : quote.error && key === settled ? (
-          <Failed title="The quote did not load" onRetry={quote.retry}>
-            {quote.error.message}
-          </Failed>
-        ) : (
-          <Loading what="the quote" rows={6} />
-        )}
+          {symbol !== null && <PriceChart key={symbol} symbol={symbol} />}
+          {current && (
+            <>
+              <RouteVerdict quote={current} />
+              <PoolTable quote={current} />
+              <AsOf from={quote} />
+              <RouterCall quote={current} />
+            </>
+          )}
+        </div>
       </Window>
     </main>
   );

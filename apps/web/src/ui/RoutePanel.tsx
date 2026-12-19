@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { AsOf } from "./AsOf.tsx";
 import { Button, Failed, Loading } from "./components.tsx";
@@ -8,6 +7,7 @@ import { useRouteQuote } from "./data.ts";
 import { useReducedMotion } from "./frame.ts";
 import { PriceChart } from "./PriceChart.tsx";
 import { PoolTable, RouteVerdict } from "./Route.tsx";
+import { TradeLinks } from "./TradeLinks.tsx";
 
 const GROW_MS = 480;
 
@@ -57,6 +57,7 @@ export function RoutePanel({ symbol, from, onClose }: { symbol: string; from: DO
           <Button onClick={() => dialog.current?.close()}>Close</Button>
         </div>
         <PriceChart symbol={symbol} />
+        <TradeLinks symbol={symbol} />
         {quote.data ? (
           <>
             <RouteVerdict quote={quote.data} />
@@ -70,14 +71,6 @@ export function RoutePanel({ symbol, from, onClose }: { symbol: string; from: DO
         ) : (
           <Loading what={`routes for ${symbol}`} rows={5} />
         )}
-        <div className="line">
-          <Link className="btn primary" href={`/desk?symbol=${encodeURIComponent(symbol)}`}>
-            Open on the desk
-          </Link>
-          <Link className="btn" href={`/history/${encodeURIComponent(symbol)}`}>
-            See history
-          </Link>
-        </div>
       </div>
     </dialog>
   );
