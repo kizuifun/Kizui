@@ -201,6 +201,9 @@ The pages are `/`, `/desk`, `/dislocations`, `/history`, `/mcp`, `/docs`, `/secu
 and `/about`. Every figure on them comes from the API; no page computes a price.
 `/styleguide` shows the components they are built from.
 
+The website's Worker answers `/api` itself, in [`direct.ts`](apps/web/src/direct.ts), and passes
+every other request to Next.js.
+
 Five-minute readings are kept for seven days. Older ones become one row an hour.
 
 ## Run it yourself
