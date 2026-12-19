@@ -7,9 +7,10 @@ import { Button, Choice, Empty, Failed, Loading, Select, Table, VerdictBadge, ty
 import { useSpreads, type Stock } from "./data.ts";
 import { amount, bps, exact, feeTier, usd } from "./figures.ts";
 import { Num } from "./motion.tsx";
+import { FILTERS, NOTHING, type Filter } from "./verdict.ts";
+import { Window } from "./Window.tsx";
 
 type Verdict = Stock["verdict"];
-type Filter = Verdict | "ALL";
 
 const none = (why: string) => <span className="dim">{why}</span>;
 const RANK: Readonly<Record<Verdict, bigint>> = { PROFITABLE: 0n, MARGINAL: 1n, NOT_PROFITABLE: 2n, UNPRICED: 3n };
@@ -35,21 +36,6 @@ function sorted(stocks: readonly Stock[], key: Key, down: boolean): Stock[] {
     return (x < y ? -1 : x > y ? 1 : 0) * (down ? -1 : 1);
   });
 }
-
-const FILTERS: ReadonlyArray<readonly [Filter, string]> = [
-  ["ALL", "All"],
-  ["PROFITABLE", "Profitable"],
-  ["MARGINAL", "Marginal"],
-  ["NOT_PROFITABLE", "Not profitable"],
-  ["UNPRICED", "Unpriced"],
-];
-
-const NOTHING: Readonly<Record<Verdict, string>> = {
-  PROFITABLE: "No stock is profitable right now: after the pool fee, price impact and gas, none is cheaper than Wall Street with a way back out.",
-  MARGINAL: "No stock is marginal right now.",
-  NOT_PROFITABLE: "Every stock with a price is cheaper than Wall Street right now.",
-  UNPRICED: "Every stock has a Wall Street price right now.",
-};
 
 export function Dislocations() {
   const spreads = useSpreads();
@@ -87,40 +73,42 @@ export function Dislocations() {
     <main className="page">
       <h1>Dislocations</h1>
       <p className="lead">How far every stock on the chain is from Wall Street, after every cost. A negative spread is cheaper on chain.</p>
-      {data ? (
-        <div className="stack">
-          <div className="controls filters">
-            <Choice label="Show" options={FILTERS} value={filter} onChange={setFilter} />
-            <div className="sort-by">
-              <Select label="Sort by" value={key} onChange={(e) => setSort({ key: e.target.value as Key, down: false })}>
-                {Object.entries(KEYS).map(([k, { head }]) => (
-                  <option key={k} value={k}>
-                    {head}
-                  </option>
-                ))}
-              </Select>
-              <Button onClick={() => setSort({ key, down: !down })}>{down ? "Highest first" : "Lowest first"}</Button>
+      <Window title="Dislocations">
+        {data ? (
+          <div className="stack">
+            <div className="controls filters">
+              <Choice label="Show" options={FILTERS} value={filter} onChange={setFilter} />
+              <div className="sort-by">
+                <Select label="Sort by" value={key} onChange={(e) => setSort({ key: e.target.value as Key, down: false })}>
+                  {Object.entries(KEYS).map(([k, { head }]) => (
+                    <option key={k} value={k}>
+                      {head}
+                    </option>
+                  ))}
+                </Select>
+                <Button onClick={() => setSort({ key, down: !down })}>{down ? "Highest first" : "Lowest first"}</Button>
+              </div>
             </div>
+            {rows.length > 0 ? (
+              <Table caption={`Buying ${usd(data.usdSize)} of each stock through its best pool.`} columns={columns} rows={rows} rowKey={(s) => s.token} />
+            ) : (
+              <Empty action={<Button onClick={() => setFilter("ALL")}>Show all stocks</Button>}>
+                {filter === "ALL" ? "No stock could be quoted at this size." : NOTHING[filter]}
+              </Empty>
+            )}
+            {data.unquoted.length > 0 && (
+              <p className="dim">Tracked, but with no pool the router can use at this size: {data.unquoted.map((s) => s.symbol).join(", ")}.</p>
+            )}
+            <AsOf from={spreads} />
           </div>
-          {rows.length > 0 ? (
-            <Table caption={`Buying ${usd(data.usdSize)} of each stock through its best pool.`} columns={columns} rows={rows} rowKey={(s) => s.token} />
-          ) : (
-            <Empty action={<Button onClick={() => setFilter("ALL")}>Show all stocks</Button>}>
-              {filter === "ALL" ? "No stock could be quoted at this size." : NOTHING[filter]}
-            </Empty>
-          )}
-          {data.unquoted.length > 0 && (
-            <p className="dim">Tracked, but with no pool the router can use at this size: {data.unquoted.map((s) => s.symbol).join(", ")}.</p>
-          )}
-          <AsOf from={spreads} />
-        </div>
-      ) : error ? (
-        <Failed title="The spreads did not load" onRetry={retry}>
-          {error.message}
-        </Failed>
-      ) : (
-        <Loading what="spreads" rows={10} />
-      )}
+        ) : error ? (
+          <Failed title="The spreads did not load" onRetry={retry}>
+            {error.message}
+          </Failed>
+        ) : (
+          <Loading what="spreads" rows={10} />
+        )}
+      </Window>
     </main>
   );
 }

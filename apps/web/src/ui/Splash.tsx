@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SPREADS_PATH } from "./data.ts";
-import { Mark } from "./Mark.tsx";
+import { Logo } from "./Mark.tsx";
 import { firstAnswer } from "./useApi.ts";
 
 const AT_LEAST_MS = 1_150;
@@ -12,8 +12,6 @@ const FADE_MS = 600;
 const CALM_FADE_MS = 140;
 
 const FACES = [
-  '500 1em "Space Grotesk"',
-  '700 1em "Space Grotesk"',
   '400 1em "Inter"',
   '500 1em "Inter"',
   '600 1em "Inter"',
@@ -68,7 +66,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   if (stage === "gone") return null;
   return (
     <div className={stage === "on" ? "splash" : "splash leaving"} role="status">
-      <Mark />
+      <Logo />
       <span className="progress">
         <span ref={bar} />
       </span>

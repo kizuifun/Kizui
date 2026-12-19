@@ -5,10 +5,11 @@ import { VerdictBadge } from "./components.tsx";
 import type { Spreads } from "./data.ts";
 import { bps } from "./figures.ts";
 import { sleep, useReducedMotion, wake } from "./frame.ts";
-import { Num, Words } from "./motion.tsx";
+import { Num } from "./motion.tsx";
 import { RoutePanel } from "./RoutePanel.tsx";
 import { cardTransform, clearestAngle, fibonacciSphere, HEADLINE_DEPTH, radiusFor } from "./sphere.ts";
 
+const TITLE = "Every stock, right now";
 const DEG_PER_PX = 0.13;
 const MAX_PITCH = 32;
 const FRICTION = 0.94;
@@ -50,6 +51,7 @@ class Camera {
   calm = true;
   world: HTMLElement | null = null;
   headline: HTMLElement | null = null;
+  stage: HTMLElement | null = null;
 
   readonly step = (dt: number): boolean => {
     const frames = dt / FRAME_MS;
@@ -60,7 +62,9 @@ class Camera {
       this.vYaw = slow(this.vYaw);
       this.vPitch = slow(this.vPitch);
     }
-    const scrolled = Math.min(1, scrollY / (innerHeight * DOLLY_SCROLL));
+    // From the moment the stage fills the lower half of the screen.
+    const above = innerHeight / 2 - (this.stage?.getBoundingClientRect().top ?? innerHeight);
+    const scrolled = Math.max(0, Math.min(1, above / (innerHeight * DOLLY_SCROLL)));
     const target = this.calm ? 0 : scrolled * Math.min(64, this.radius * 0.12);
     this.z += (target - this.z) * (this.calm ? 1 : 1 - (1 - DOLLY_EASE) ** frames);
     if (Math.abs(target - this.z) < 0.05) this.z = target;
@@ -94,7 +98,7 @@ class Camera {
 }
 
 /** Every discovered stock on a sphere, with the headline standing inside it. */
-export function Ring({ spreads, ready }: { spreads: Spreads | null; ready: boolean }) {
+export function Ring({ spreads }: { spreads: Spreads | null }) {
   const reduced = useReducedMotion();
   const stage = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -134,6 +138,7 @@ export function Ring({ spreads, ready }: { spreads: Spreads | null; ready: boole
   useLayoutEffect(() => {
     if (radius === 0) return;
     const cam = (camera.current ??= new Camera());
+    cam.stage = stage.current;
     cam.world = world.current;
     cam.headline = headline.current;
     cam.radius = radius;
@@ -239,6 +244,8 @@ export function Ring({ spreads, ready }: { spreads: Spreads | null; ready: boole
 
   return (
     <>
+      {/* On a phone the cards cover the words inside the sphere, so they stand above it. CSS shows one of the two. */}
+      <h2 className="ring-title">{TITLE}</h2>
       <div
         ref={stage}
         className="stage"
@@ -275,11 +282,9 @@ export function Ring({ spreads, ready }: { spreads: Spreads | null; ready: boole
               </button>
             ))}
           </div>
-          <h1 ref={headline} className={ready ? undefined : "hold"}>
-            <span>
-              <Words text="The gap, after fees." />
-            </span>
-          </h1>
+          <h2 ref={headline} className="ring-words">
+            <span>{TITLE}</span>
+          </h2>
         </div>
       </div>
       {open && <RoutePanel symbol={open.symbol} from={open.from} onClose={() => setOpen(null)} />}

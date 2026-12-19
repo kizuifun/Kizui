@@ -4,17 +4,17 @@ import { useEffect, useRef } from "react";
 import { sleep, useReducedMotion, wake } from "./frame.ts";
 import { falloff, FAMILIES, GAP, lineRange, lineSpan, type Box } from "./geometry.ts";
 
-const ALPHA = 0.06;
-const ALPHA_SCROLLED = 0.04;
+const ALPHA = 0.035;
+const ALPHA_SCROLLED = 0.025;
 const SCROLL_SHIFT = 30;
 
 const REACH = 160;
-const POINTER_LIFT = 0.3;
+const POINTER_LIFT = 0.2;
 
 const PULSE_EVERY = 1200;
 const PULSE_TIME = 1800;
 const PULSE_MOST = 3;
-const PULSE_LIFT = 0.45;
+const PULSE_LIFT = 0.3;
 const PULSE_TAIL = GAP * 7;
 
 interface Pulse {
@@ -37,7 +37,7 @@ export function Lattice({ still = false }: { still?: boolean }) {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const cream = getComputedStyle(document.documentElement).getPropertyValue("--cream").trim();
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
 
     let width = 0;
     let height = 0;
@@ -53,7 +53,7 @@ export function Lattice({ still = false }: { still?: boolean }) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.strokeStyle = cream;
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 1;
     };
 

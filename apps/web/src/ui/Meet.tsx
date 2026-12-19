@@ -36,7 +36,7 @@ export function Meet() {
     const whole = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const split = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     if (!ctx || !whole || !split) return;
-    const cream = getComputedStyle(document.documentElement).getPropertyValue("--cream").trim();
+    const green = getComputedStyle(document.documentElement).getPropertyValue("--forest").trim();
 
     const [bottom, middle, chevron, top] = MARK.split(/(?=M)/).map((d) => new Path2D(d));
     const left = new Path2D();
@@ -67,7 +67,7 @@ export function Meet() {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.fillStyle = cream;
+      ctx.fillStyle = green;
       columns = Math.ceil(width / COLUMN);
       rows = Math.ceil(height / ROW);
       for (const field of [whole, split]) {

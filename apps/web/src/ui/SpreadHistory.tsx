@@ -9,6 +9,7 @@ import { bps, count, usd } from "./figures.ts";
 import { REFRESH_MS } from "./site.ts";
 import { SpreadLine } from "./SpreadLine.tsx";
 import { useApi } from "./useApi.ts";
+import { Window } from "./Window.tsx";
 
 type Days = "1" | "7" | "30";
 const DAYS: ReadonlyArray<readonly [Days, string]> = [
@@ -35,30 +36,32 @@ export function SpreadHistory({ symbol }: { symbol: string | null }) {
     <main className="page">
       <h1>{symbol ? `${symbol} history` : "History"}</h1>
       <p className="lead">How often a gap was really there. A snapshot is taken every five minutes, each one net of every cost.</p>
-      <div className="controls">
-        <Select
-          label="Stock"
-          value={symbol ?? ""}
-          disabled={!symbols}
-          onChange={(e) => e.target.value && router.push(`/history/${encodeURIComponent(e.target.value)}`)}
-        >
-          {symbol === null && <option value="">{symbols ? "Choose a stock" : spreads.error ? "No stocks loaded" : "Loading stocks"}</option>}
-          {symbol !== null && !symbols?.includes(symbol) && <option value={symbol}>{symbol}</option>}
-          {symbols?.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
-        {symbol && <Choice label="Window" options={DAYS} value={days} onChange={setDays} />}
-      </div>
-      {symbol ? (
-        <Series symbol={symbol} days={days} onWiden={() => setDays("30")} />
-      ) : spreads.error && !spreads.data ? (
-        <Failed title="The stock list did not load" onRetry={spreads.retry}>
-          {spreads.error.message}
-        </Failed>
-      ) : null}
+      <Window title={symbol ? `${symbol} history` : "History"}>
+        <div className="controls">
+          <Select
+            label="Stock"
+            value={symbol ?? ""}
+            disabled={!symbols}
+            onChange={(e) => e.target.value && router.push(`/history/${encodeURIComponent(e.target.value)}`)}
+          >
+            {symbol === null && <option value="">{symbols ? "Choose a stock" : spreads.error ? "No stocks loaded" : "Loading stocks"}</option>}
+            {symbol !== null && !symbols?.includes(symbol) && <option value={symbol}>{symbol}</option>}
+            {symbols?.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          {symbol && <Choice label="Window" options={DAYS} value={days} onChange={setDays} />}
+        </div>
+        {symbol ? (
+          <Series symbol={symbol} days={days} onWiden={() => setDays("30")} />
+        ) : spreads.error && !spreads.data ? (
+          <Failed title="The stock list did not load" onRetry={spreads.retry}>
+            {spreads.error.message}
+          </Failed>
+        ) : null}
+      </Window>
     </main>
   );
 }

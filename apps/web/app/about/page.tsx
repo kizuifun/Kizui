@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Panel } from "../../src/ui/components.tsx";
 import { Lattice } from "../../src/ui/Lattice.tsx";
+import { Chevron } from "../../src/ui/Mark.tsx";
 import { Meet } from "../../src/ui/Meet.tsx";
 import { Reveal } from "../../src/ui/motion.tsx";
 
@@ -33,12 +35,13 @@ export default function AboutPage() {
       <main className="about">
         <div className="opening">
           <h1>
-            <span className="dim">One stock.</span> <span>Two prices.</span>
+            <span className="rise">One stock.</span> <span className="shiny">Two prices.</span>
           </h1>
-          <p className="lead">Kizui compares what a tokenized stock costs on Robinhood Chain with its price on Wall Street, after every fee.</p>
-          <div className="line">
+          <p className="lead rise">Kizui compares what a tokenized stock costs on Robinhood Chain with its price on Wall Street, after every fee.</p>
+          <div className="line rise">
             <Link href="/dislocations" className="btn primary">
               See the spreads
+              <Chevron />
             </Link>
             <Link href="/docs" className="btn">
               Read the docs
@@ -48,21 +51,27 @@ export default function AboutPage() {
         </div>
 
         <section>
-          <h2>What comes off first</h2>
-          <p>A gap between two prices is only worth something if it survives the cost of reaching it.</p>
-          <div className="points">
-            {COSTS.map(([name, text]) => (
-              <Reveal key={name}>
-                <h3>{name}</h3>
-                <p>{text}</p>
-              </Reveal>
-            ))}
+          <div className="beside">
+            <div>
+              <h2>What comes off first</h2>
+              <p>A gap between two prices is only worth something if it survives the cost of reaching it.</p>
+              <pre className="formula">
+                <code>
+                  {"net price = (size in USD + gas in USD) / shares received\nnet spread = (net price - Wall Street) / Wall Street, in basis points"}
+                </code>
+              </pre>
+            </div>
+            <Reveal>
+              <div className="glass costs">
+                {COSTS.map(([name, text]) => (
+                  <Panel key={name}>
+                    <h3>{name}</h3>
+                    <p>{text}</p>
+                  </Panel>
+                ))}
+              </div>
+            </Reveal>
           </div>
-          <pre className="formula">
-            <code>
-              {"net price = (size in USD + gas in USD) / shares received\nnet spread = (net price - Wall Street) / Wall Street, in basis points"}
-            </code>
-          </pre>
         </section>
 
         <section>
@@ -70,11 +79,13 @@ export default function AboutPage() {
           <p>
             These limits are in the code, not in a promise. The <Link href="/security">security page</Link> has the full list and the addresses.
           </p>
-          <div className="points four">
+          <div className="cards two">
             {LIMITS.map(([name, text]) => (
               <Reveal key={name}>
-                <h3>{name}</h3>
-                <p>{text}</p>
+                <div className="glass">
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                </div>
               </Reveal>
             ))}
           </div>
@@ -82,7 +93,7 @@ export default function AboutPage() {
 
         <section>
           <h2>Where to look</h2>
-          <div className="doors">
+          <div className="cards two">
             {DOORS.map(([href, name, text]) => (
               <Reveal key={href}>
                 <Link href={href} className="panel">

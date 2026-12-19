@@ -6,6 +6,7 @@ import { AsOf } from "./AsOf.tsx";
 import { Choice, Failed, Field, Loading, Select } from "./components.tsx";
 import { useRouteQuote, useSpreads, type RouteRequest } from "./data.ts";
 import { Execute, PoolTable, RouterCall, RouteVerdict } from "./Route.tsx";
+import { Window } from "./Window.tsx";
 
 const MIN_SIZE_E6 = 10_000_000n;
 const MAX_SIZE_E6 = 500_000_000_000n;
@@ -60,50 +61,52 @@ export function Desk({ asked }: { asked: string | null }) {
       <h1>Desk</h1>
       <p className="lead">Pick a stock and a size. Every pool that trades it is quoted at exactly that size.</p>
 
-      <form className="controls" onSubmit={(e) => e.preventDefault()}>
-        <Select label="Stock" value={symbol ?? ""} onChange={(e) => setChosen(e.target.value)} disabled={!symbols}>
-          {symbol === null && <option value="">{spreads.error ? "No stocks loaded" : "Loading stocks"}</option>}
-          {symbol !== null && !symbols?.includes(symbol) && <option value={symbol}>{symbol}</option>}
-          {symbols?.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
-        <Field label="Size in US dollars" figures value={size} onChange={(e) => setSize(e.target.value.trim())} hint="From 10 to 500000" {...(badSize && { error: badSize })} />
-        <Choice
-          label="Side"
-          value={side}
-          onChange={setSide}
-          options={[
-            ["buy", "Buy"],
-            ["sell", "Sell"],
-          ]}
-        />
-        <Field label="Slippage in basis points" figures value={slippage} onChange={(e) => setSlippage(e.target.value.trim())} hint="50 is half a percent" {...(badSlippage && { error: badSlippage })} />
-      </form>
+      <Window title="Desk">
+        <form className="controls" onSubmit={(e) => e.preventDefault()}>
+          <Select label="Stock" value={symbol ?? ""} onChange={(e) => setChosen(e.target.value)} disabled={!symbols}>
+            {symbol === null && <option value="">{spreads.error ? "No stocks loaded" : "Loading stocks"}</option>}
+            {symbol !== null && !symbols?.includes(symbol) && <option value={symbol}>{symbol}</option>}
+            {symbols?.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          <Field label="Size in US dollars" figures value={size} onChange={(e) => setSize(e.target.value.trim())} hint="From 10 to 500000" {...(badSize && { error: badSize })} />
+          <Choice
+            label="Side"
+            value={side}
+            onChange={setSide}
+            options={[
+              ["buy", "Buy"],
+              ["sell", "Sell"],
+            ]}
+          />
+          <Field label="Slippage in basis points" figures value={slippage} onChange={(e) => setSlippage(e.target.value.trim())} hint="50 is half a percent" {...(badSlippage && { error: badSlippage })} />
+        </form>
 
-      {symbol === null && spreads.error ? (
-        <Failed title="The stock list did not load" onRetry={spreads.retry}>
-          {spreads.error.message}
-        </Failed>
-      ) : badSize || badSlippage ? (
-        <p className="dim">Fix the field marked above to get a quote.</p>
-      ) : current ? (
-        <div className="stack" aria-live="polite">
-          <RouteVerdict quote={current} />
-          <Execute quote={current} />
-          <PoolTable quote={current} />
-          <AsOf from={quote} />
-          <RouterCall quote={current} />
-        </div>
-      ) : quote.error && key === settled ? (
-        <Failed title="The quote did not load" onRetry={quote.retry}>
-          {quote.error.message}
-        </Failed>
-      ) : (
-        <Loading what="the quote" rows={6} />
-      )}
+        {symbol === null && spreads.error ? (
+          <Failed title="The stock list did not load" onRetry={spreads.retry}>
+            {spreads.error.message}
+          </Failed>
+        ) : badSize || badSlippage ? (
+          <p className="dim">Fix the field marked above to get a quote.</p>
+        ) : current ? (
+          <div className="stack" aria-live="polite">
+            <RouteVerdict quote={current} />
+            <Execute quote={current} />
+            <PoolTable quote={current} />
+            <AsOf from={quote} />
+            <RouterCall quote={current} />
+          </div>
+        ) : quote.error && key === settled ? (
+          <Failed title="The quote did not load" onRetry={quote.retry}>
+            {quote.error.message}
+          </Failed>
+        ) : (
+          <Loading what="the quote" rows={6} />
+        )}
+      </Window>
     </main>
   );
 }

@@ -1,23 +1,30 @@
 /* Every colour on the site. No other file may contain one. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #0B1F18;            /* page */
-  --panel: #112B22;         /* raised surface */
-  --panel-2: #16352A;       /* hover, nested */
-  --forest: #144838;        /* brand, the mark */
-  --forest-soft: #1E6049;   /* borders on brand surfaces, focus ring */
-  --cream: #FAF6EC;         /* primary text */
-  --cream-dim: rgba(250, 246, 236, .62);
-  --cream-faint: rgba(250, 246, 236, .38);  /* 3.3:1 on --bg: never for text that has to be read */
-  --line: rgba(250, 246, 236, .14);
-  --accent: #C8A24A;        /* the one gold, used sparingly */
-  --good: #4FB286;          /* a real discount */
-  --bad: #D4694F;           /* a premium, or a loss */
-  --warn: #D9A441;          /* marginal */
+  --bg: #FFFFFF;            /* page */
+  --panel: #F6FAF8;         /* raised surface */
+  --panel-2: #EAF4EF;       /* hover, nested */
+  --forest: #0B6B48;        /* brand: the logo tile, the main button */
+  --forest-soft: #12845B;   /* its hover, the focus ring */
+  --on-forest: #FFFFFF;     /* the mark and the writing on either */
+  --ink: #0A1F17;           /* primary text */
+  --ink-dim: rgba(10, 31, 23, .68);
+  --ink-faint: rgba(10, 31, 23, .5);  /* 3.5:1 on --bg: never for text that has to be read */
+  --line: rgba(10, 31, 23, .12);
+  --accent: #0E9F6E;        /* marks and lines, never small text */
+  --good: #0A7A4D;          /* a real discount */
+  --bad: #C2402C;           /* a premium, or a loss */
+  --warn: #946200;          /* marginal */
+
+  /* The moving green in the second half of a headline, and the light behind it. */
+  --shine-deep: #073D2A;
+  --shine-bright: #12A36C;
+  --glow: rgba(18, 163, 108, .16);
+  --shadow: 0 32px 64px -32px rgba(10, 31, 23, .24), 0 2px 8px rgba(10, 31, 23, .04);
 
   /* "Figures" holds only digits, so a number is in the mono face even inside a sentence. */
-  --display: "Figures", "Space Grotesk", system-ui, sans-serif;
+  --display: "Figures", "Inter", system-ui, sans-serif;
   --ui: "Figures", "Inter", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 
@@ -31,7 +38,9 @@
   --s-8: 64px;
   --s-12: 96px;
 
-  --radius: 3px;
+  --radius: 10px;
+  --radius-card: 16px;
+  --pill: 999px;
   --ease: cubic-bezier(.2, .7, .2, 1);
   --quick: 160ms;
   --grow: 240ms;
@@ -44,8 +53,6 @@
 }
 
 /* Self-hosted, latin only. These files are cached forever: give a changed file a new name. */
-@font-face { font-family: "Space Grotesk"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/space-grotesk-500.woff2") format("woff2"); }
-@font-face { font-family: "Space Grotesk"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/space-grotesk-700.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-400.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/inter-500.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.woff2") format("woff2"); }

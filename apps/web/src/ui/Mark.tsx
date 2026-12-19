@@ -10,3 +10,21 @@ export function Mark({ className = "mark" }: { className?: string }) {
     </svg>
   );
 }
+
+/** The white mark on its green tile. */
+export function Logo() {
+  return (
+    <span className="logo">
+      <Mark />
+    </span>
+  );
+}
+
+/** Points on from the words of a button that leads somewhere. */
+export function Chevron() {
+  return (
+    <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -53,9 +53,10 @@ const SWATCHES = [
   ["panel-2", "--panel-2"],
   ["forest", "--forest"],
   ["forest-soft", "--forest-soft"],
-  ["cream", "--cream"],
-  ["cream-dim", "--cream-dim"],
-  ["cream-faint", "--cream-faint"],
+  ["on-forest", "--on-forest"],
+  ["ink", "--ink"],
+  ["ink-dim", "--ink-dim"],
+  ["ink-faint", "--ink-faint"],
   ["rule", "--line"],
   ["accent", "--accent"],
   ["good", "--good"],
@@ -96,7 +97,7 @@ export default function Styleguide() {
       </Section>
 
       <Section title="Type">
-        <p className="type-display">Space Grotesk for headlines</p>
+        <p className="type-display">Inter, large and tight, for headlines</p>
         <p>Inter for everything people read: labels, sentences, the names of things.</p>
         <p className="type-mono">0123456789 $1,234.56 −60 bps</p>
       </Section>

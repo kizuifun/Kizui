@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useChainStatus } from "./data.ts";
 import { count } from "./figures.ts";
-import { Mark } from "./Mark.tsx";
+import { Chevron, Logo } from "./Mark.tsx";
 import { NAV, REPO_URL } from "./site.ts";
 
 const DISMISSED = "kizui:bar-dismissed";
@@ -90,7 +90,7 @@ export function Header() {
       </div>
       <header className="header">
         <Link href="/" className="home" aria-label="Kizui, home">
-          <Mark />
+          <Logo />
           <span className="wordmark">KIZUI</span>
         </Link>
         <nav className="wide-nav" aria-label="Main">
@@ -107,6 +107,10 @@ export function Header() {
             </svg>
           </a>
         ) : null}
+        <Link href="/desk" className="btn primary">
+          Open the desk
+          <Chevron />
+        </Link>
         {/* Opens without a script too. */}
         <details className="menu" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary>Menu</summary>

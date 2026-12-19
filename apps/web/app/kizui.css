@@ -16,27 +16,30 @@ html {
 
 body {
   margin: 0;
-  color: var(--cream);
+  color: var(--ink);
   font: 400 15px/1.6 var(--ui);
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
-h1 { font-size: clamp(34px, 6vw, 56px); }
+h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 600; line-height: 1.05; letter-spacing: -.03em; text-wrap: balance; }
+h1 { font-size: clamp(40px, 7vw, 72px); line-height: 1; }
 h2 { font-size: 24px; }
-h3 { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+h3 { font-size: 18px; line-height: 1.2; letter-spacing: -.015em; }
 p, li { text-wrap: pretty; }
 p { margin: 0; max-width: 68ch; }
 
-a { color: inherit; text-decoration-color: var(--cream-faint); text-underline-offset: 3px; transition: text-decoration-color var(--quick); }
+a { color: inherit; text-decoration-color: var(--ink-faint); text-underline-offset: 3px; transition: text-decoration-color var(--quick); }
 a:hover { text-decoration-color: currentColor; }
 
-/* One focus ring everywhere. --forest-soft alone is faint on these greens, so whatever has an outline also turns it --cream. */
+/* One focus ring everywhere. */
 :focus-visible { outline: 2px solid var(--forest-soft); outline-offset: 2px; border-radius: var(--radius); }
 a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
 
-.wordmark { font: 700 18px/1 var(--display); letter-spacing: -.02em; }
-.dim { color: var(--cream-dim); }
+.wordmark { font: 600 18px/1 var(--display); letter-spacing: -.02em; }
+/* The white mark on its green tile. */
+.logo { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 28%; background: var(--forest); color: var(--on-forest); }
+.logo .mark { width: 66%; height: 66%; }
+.dim { color: var(--ink-dim); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -44,7 +47,7 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 
 .lattice { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
 
-/* The ring around the pointer, and the only round thing on the site. */
+/* The ring around the pointer. */
 .cursor {
   position: fixed; top: 0; left: 0; z-index: 100; display: none;
   width: 0; height: 0; pointer-events: none; opacity: 0;
@@ -52,7 +55,7 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 }
 .cursor::before {
   content: ""; position: absolute; width: 19px; height: 19px;
-  border: 1px solid var(--cream-dim); border-radius: 50%;
+  border: 1px solid var(--forest); border-radius: 50%;
   transform: translate(-50%, -50%);
   transition: width var(--grow) var(--ease), height var(--grow) var(--ease);
 }
@@ -69,6 +72,25 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
   .rv:nth-child(4n + 3) { transition-delay: .3s; }
   .rv:nth-child(4n + 4) { transition-delay: .4s; }
 }
+
+/* The second half of a headline: deep green with a bright band moving through it. */
+@keyframes shine { from { background-position: 200% center; } to { background-position: -200% center; } }
+.shiny {
+  width: fit-content; margin-inline: auto; padding-bottom: .1em;
+  background: linear-gradient(90deg, var(--shine-deep), var(--forest) 25%, var(--shine-bright) 50%, var(--forest) 75%, var(--shine-deep)) 0 center / 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 9s linear infinite;
+}
+@media (forced-colors: active) { .shiny { background: none; color: CanvasText; } }
+
+/* The first screen arrives in order. Siblings follow one another. */
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+.rise { animation: rise .8s var(--ease) backwards; }
+.rise:nth-child(2) { animation-delay: .15s; }
+.rise:nth-child(3) { animation-delay: .3s; }
+.rise:nth-child(n + 4) { animation-delay: .45s; }
+.hold .rise { animation-play-state: paused; }
+@media (scripting: none) { .hold .rise { animation: none; } }
 
 @keyframes word-in { from { opacity: 0; transform: translateY(.42em); filter: blur(7px); } }
 .word { display: inline-block; animation: word-in .7s var(--ease) backwards; }
@@ -111,41 +133,41 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 /* -------------------------------------------------------------- button */
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  height: 30px; padding: 0 14px;
-  border: 1px solid var(--cream-dim); border-radius: var(--radius);
-  background: transparent; color: var(--cream);
-  font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1);
+  height: 40px; padding: 0 20px;
+  border: 1px solid var(--line); border-radius: var(--pill);
+  background: var(--bg); color: var(--ink);
+  font: 500 14px/1 var(--ui); text-decoration: none; white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--quick), border-color var(--quick);
+  transition: background-color var(--quick), border-color var(--quick), transform var(--quick);
 }
-.btn:hover { background: var(--panel-2); border-color: var(--cream); }
-.btn:active { background: var(--panel); }
-.btn:focus-visible { border-color: var(--cream); }
-.btn.primary { background: var(--forest); border-color: var(--forest-soft); }
-.btn.primary:hover { background: var(--forest-soft); border-color: var(--cream-dim); }
-.btn.primary:active { background: var(--forest); }
-.btn.primary:focus-visible { border-color: var(--cream); }
-.btn:disabled { opacity: .4; pointer-events: none; }
+.btn:hover { background: var(--panel-2); border-color: var(--ink-faint); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--forest); border-color: var(--forest); color: var(--on-forest); }
+.btn.primary:hover { background: var(--forest-soft); border-color: var(--forest-soft); }
+.btn:focus-visible { border-radius: var(--pill); }
+.btn:disabled { opacity: .45; pointer-events: none; }
+.chevron { width: 16px; height: 16px; margin-right: -4px; transition: transform var(--quick); }
+.btn:hover .chevron { transform: translateX(2px); }
 
 /* --------------------------------------------------------------- field */
 
 .field { display: grid; align-content: start; gap: var(--s-1); }
 .field label { font-weight: 500; font-size: 13px; line-height: 1.2; }
 .field input, .field select {
-  width: 100%; height: 36px; padding: 0 var(--s-1) 0 12px;
-  border: 1px solid var(--cream-faint); border-radius: var(--radius);
-  background: var(--panel); color: var(--cream); font: 400 14px/1 var(--ui);
+  width: 100%; height: 40px; padding: 0 var(--s-1) 0 14px;
+  border: 1px solid var(--ink-faint); border-radius: var(--radius);
+  background: var(--bg); color: var(--ink); font: 400 14px/1 var(--ui);
   transition: border-color var(--quick);
 }
 .field input.figures { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.field input::placeholder { color: var(--cream-dim); opacity: 1; }
-.field input:hover, .field select:hover { border-color: var(--cream-dim); }
-.field input:focus, .field select:focus { outline: 2px solid var(--forest-soft); outline-offset: 0; border-color: var(--cream); }
+.field input::placeholder { color: var(--ink-dim); opacity: 1; }
+.field input:hover, .field select:hover { border-color: var(--ink-dim); }
+.field input:focus, .field select:focus { outline: 2px solid var(--forest-soft); outline-offset: 0; border-color: var(--forest-soft); }
 .field input[aria-invalid="true"] { border-color: var(--bad); }
 .field input:disabled, .field select:disabled { opacity: .4; }
-.field .note { font-size: 13px; line-height: 1.4; color: var(--cream-dim); }
-.field .note.wrong { color: var(--cream); }
+.field .note { font-size: 13px; line-height: 1.4; color: var(--ink-dim); }
+.field .note.wrong { color: var(--ink); }
 .field .note.wrong::before { content: "!"; margin-right: var(--s-1); color: var(--bad); font: 500 13px/1 var(--mono); }
 /* Below 16px a phone zooms the page when the field is tapped. */
 @media (hover: none) { .field input, .field select { font-size: 16px; } }
@@ -154,9 +176,9 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 .field select {
   appearance: none; padding-right: var(--s-4); cursor: pointer; text-overflow: ellipsis;
   background:
-    linear-gradient(45deg, transparent 50%, var(--cream-dim) 50%) right 17px top 15px / 5px 5px no-repeat,
-    linear-gradient(-45deg, transparent 50%, var(--cream-dim) 50%) right 12px top 15px / 5px 5px no-repeat,
-    var(--panel);
+    linear-gradient(45deg, transparent 50%, var(--ink-dim) 50%) right 19px top 17px / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ink-dim) 50%) right 14px top 17px / 5px 5px no-repeat,
+    var(--bg);
 }
 
 /* A row of radio buttons that look like buttons. */
@@ -165,10 +187,10 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 .choice .options { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .choice label { position: relative; }
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.choice .btn { height: 36px; }
-.choice input:hover + .btn { background: var(--panel-2); border-color: var(--cream); }
-.choice input:checked + .btn { background: var(--cream); border-color: var(--cream); color: var(--bg); }
-.choice input:focus-visible + .btn { outline: 2px solid var(--forest-soft); outline-offset: 2px; border-color: var(--cream); }
+.choice .btn { padding: 0 16px; }
+.choice input:hover + .btn { background: var(--panel-2); border-color: var(--ink-faint); }
+.choice input:checked + .btn { background: var(--forest); border-color: var(--forest); color: var(--on-forest); }
+.choice input:focus-visible + .btn { outline: 2px solid var(--forest-soft); outline-offset: 2px; }
 
 /* ----------------------------------------------------------- data rows */
 
@@ -178,26 +200,26 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
   padding: 10px 0; border-bottom: 1px solid var(--line);
 }
 .row:last-child { border-bottom: 0; }
-.row dt, .table th { color: var(--cream-dim); font: 400 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.row dt, .table th { color: var(--ink-dim); font: 400 13px/1.4 var(--ui); }
 .row dd { margin: 0; font: 400 14px/1.4 var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* --------------------------------------------------------------- table */
 
 .table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
-.table caption { padding-bottom: var(--s-1); text-align: left; color: var(--cream-dim); font-size: 13px; }
+.table caption { padding-bottom: var(--s-1); text-align: left; color: var(--ink-dim); font-size: 13px; }
 .table th, .table td { padding: 10px var(--s-2) 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
 .table th:last-child, .table td:last-child { padding-right: 0; }
 .table thead th { vertical-align: bottom; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 .table .sort { all: unset; position: relative; cursor: pointer; }
-.table .sort:hover { color: var(--cream); }
-.table .sort:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.table .sort:hover { color: var(--ink); }
+.table .sort:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Outside the text, so that a heading still ends where its numbers end. */
 .table .sort::after { content: "+"; position: absolute; left: 100%; margin-left: 3px; visibility: hidden; }
-.table [aria-sort="ascending"] .sort, .table [aria-sort="descending"] .sort { color: var(--cream); }
+.table [aria-sort="ascending"] .sort, .table [aria-sort="descending"] .sort { color: var(--ink); }
 .table [aria-sort="ascending"] .sort::after { content: "+"; visibility: visible; }
 .table [aria-sort="descending"] .sort::after { content: "−"; visibility: visible; }
-.table tbody th { color: var(--cream); font: 500 14px/1.4 var(--ui); letter-spacing: 0; text-transform: none; }
+.table tbody th { color: var(--ink); font: 600 14px/1.4 var(--ui); }
 .table .right { text-align: right; }
 /* content-box: the padding comes on top of the fixed width. */
 .table td.right { box-sizing: content-box; font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -214,8 +236,8 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
     padding: 6px 0; border-bottom: 0; text-align: right;
   }
   .table tbody tr > td::before {
-    content: attr(data-label); color: var(--cream-dim); text-align: left;
-    font: 400 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+    content: attr(data-label); color: var(--ink-dim); text-align: left;
+    font: 400 13px/1.4 var(--ui);
   }
   .table tbody tr > th { font-size: 16px; }
   .table tbody tr:hover > * { background: none; }
@@ -224,41 +246,57 @@ a:focus-visible { text-decoration-color: currentColor; text-decoration-thickness
 /* --------------------------------------------------------------- panel */
 
 .panel {
-  --behind: var(--bg);
   position: relative; padding: var(--s-3);
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
-}
-/* The four corner brackets: one brighter outline, cut away everywhere but the corners. */
-.panel::before {
-  content: ""; position: absolute; inset: -1px; pointer-events: none;
-  border: 1px solid var(--cream-dim); border-radius: var(--radius);
-  --cut: linear-gradient(currentColor 0 0) no-repeat;
-  mask: var(--cut) 0 0 / 7px 7px, var(--cut) 100% 0 / 7px 7px, var(--cut) 0 100% / 7px 7px, var(--cut) 100% 100% / 7px 7px;
+  border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel);
 }
 .panel > h3 + p { margin-top: var(--s-1); }
-.panel .panel { --behind: var(--panel); background: var(--panel-2); }
-/* Sits on the top rule: the upper half is in front of what is behind the panel, the lower half in front of the panel. */
+.panel .panel { background: var(--bg); }
+/* Sits on the top rule. */
 .panel > .caption {
   position: absolute; top: 0; left: var(--s-2); max-width: calc(100% - var(--s-4)); transform: translateY(-50%);
-  padding: 0 var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  background: linear-gradient(var(--behind) 50%, var(--panel) 50%); color: var(--cream-dim);
-  font: 400 11px/16px var(--mono);
+  padding: 3px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--ink-dim);
+  font: 500 12px/16px var(--ui);
 }
-.panel .panel > .caption { background: linear-gradient(var(--behind) 50%, var(--panel-2) 50%); }
 a.panel { display: block; text-decoration: none; transition: background-color var(--quick), border-color var(--quick); }
-a.panel:hover, a.panel:focus-visible { background: var(--panel-2); border-color: var(--cream-dim); }
+a.panel:hover, a.panel:focus-visible { background: var(--panel-2); border-color: var(--forest-soft); }
+a.panel:focus-visible { border-radius: var(--radius-card); }
 @media (max-width: 768px) { .panel { padding: var(--s-3) var(--s-2) var(--s-2); } }
+
+/* A card with light along its top and bottom edge. */
+.glass { position: relative; padding: var(--s-3); border-radius: var(--radius-card); background: linear-gradient(var(--bg), var(--panel)); box-shadow: var(--shadow); }
+.glass::before {
+  content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--forest) 40%, transparent), var(--line) 25%, var(--line) 75%, color-mix(in srgb, var(--forest) 40%, transparent));
+  mask: linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
+}
+.glass h3 + p { margin-top: var(--s-1); color: var(--ink-dim); }
+
+/* -------------------------------------------------------------- window */
+
+.window { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); box-shadow: var(--shadow); }
+.titlebar {
+  position: relative; display: flex; align-items: center; gap: var(--s-1); height: 44px; padding: 0 var(--s-2);
+  border-bottom: 1px solid var(--line); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--panel);
+}
+.titlebar i { width: 12px; height: 12px; border-radius: 50%; background: var(--forest); }
+.titlebar i:nth-child(2) { opacity: .55; }
+.titlebar i:nth-child(3) { opacity: .25; }
+.titlebar span { position: absolute; inset: 0 72px; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim); font: 500 13px/44px var(--ui); pointer-events: none; }
+.window-body { padding: var(--s-4); }
+@media (max-width: 768px) { .window-body { padding: var(--s-3) var(--s-2); } }
 
 /* ------------------------------------------------------- verdict badge */
 
-/* The word is --cream, so it reads the same to everyone; the sign and the outline carry the colour. */
+/* The word is --ink, so it reads the same to everyone; the sign, the outline and the tint carry the colour. */
 .verdict {
-  --tone: var(--cream-dim);
-  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px;
-  border: 1px solid var(--tone); border-radius: var(--radius); color: var(--cream);
-  font: 500 10px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+  --tone: var(--ink-dim);
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); border-radius: var(--pill);
+  background: color-mix(in srgb, var(--tone) 8%, transparent); color: var(--ink);
+  font: 500 12px/1 var(--ui); white-space: nowrap;
 }
-.verdict .sign { color: var(--tone); font-size: 13px; }
+.verdict .sign { color: var(--tone); font: 500 13px/1 var(--mono); }
 .verdict.profitable { --tone: var(--good); }
 .verdict.marginal { --tone: var(--warn); }
 .verdict.not-profitable { --tone: var(--bad); }
@@ -276,9 +314,8 @@ a.panel:hover, a.panel:focus-visible { background: var(--panel-2); border-color:
 .skeleton:nth-child(3n + 2)::after { width: 22%; }
 
 .notice { display: grid; justify-items: start; gap: var(--s-2); }
-.notice .what { color: var(--bad); font: 500 18px/1.2 var(--display); }
+.notice .what { color: var(--bad); font: 600 18px/1.2 var(--display); }
 .panel.failed { border-color: var(--bad); }
-.panel.failed::before { border-color: var(--bad); }
 
 /* ------------------------------------------------------ reduced motion */
 

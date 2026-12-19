@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { viewportFit: "cover" };
 
 /** The two weights the first screen uses: the headline and the text. */
-const PRELOAD = ["space-grotesk-700", "inter-400"];
+const PRELOAD = ["inter-600", "inter-400"];
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

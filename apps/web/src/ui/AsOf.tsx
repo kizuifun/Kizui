@@ -1,7 +1,7 @@
 import { count, newYork } from "./figures.ts";
 import type { Answer } from "./useApi.ts";
 
-const SESSION = { PRE_MARKET: "before the open", REGULAR: "market open", AFTER_HOURS: "after hours", CLOSED: "market closed" } as const;
+export const SESSION = { PRE_MARKET: "before the open", REGULAR: "market open", AFTER_HOURS: "after hours", CLOSED: "market closed" } as const;
 
 /** Where the figures above it came from and how old they are. Every figure on the site has one nearby. */
 export function AsOf({ from: { meta, error }, newest = false }: { from: Answer<unknown>; newest?: boolean }) {

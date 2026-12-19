@@ -5,7 +5,7 @@
 .guide .specimen { display: grid; gap: var(--s-3); min-width: 0; }
 .guide .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .guide .two { display: grid; gap: var(--s-4) var(--s-3); }
-.guide .type-display { font: 700 34px/1.1 var(--display); letter-spacing: -.02em; }
+.guide .type-display { font: 600 34px/1.1 var(--display); letter-spacing: -.02em; }
 .guide .type-mono { font: 400 18px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
 .guide .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 .guide .swatch { display: grid; gap: var(--s-1); font: 400 11px/1.4 var(--mono); }
@@ -15,9 +15,10 @@
 .guide .panel-2 { --swatch: var(--panel-2); }
 .guide .forest { --swatch: var(--forest); }
 .guide .forest-soft { --swatch: var(--forest-soft); }
-.guide .cream { --swatch: var(--cream); }
-.guide .cream-dim { --swatch: var(--cream-dim); }
-.guide .cream-faint { --swatch: var(--cream-faint); }
+.guide .on-forest { --swatch: var(--on-forest); }
+.guide .ink { --swatch: var(--ink); }
+.guide .ink-dim { --swatch: var(--ink-dim); }
+.guide .ink-faint { --swatch: var(--ink-faint); }
 .guide .rule { --swatch: var(--line); }
 .guide .accent { --swatch: var(--accent); }
 .guide .good { --swatch: var(--good); }
