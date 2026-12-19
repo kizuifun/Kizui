@@ -45,6 +45,12 @@ net spread = (net price - Wall Street) / Wall Street, in basis points</code></pr
       <li>A sweep of up to five buys either settles completely or not at all.</li>
     </ul>
     <p>The full list, with the addresses, is on the <a href="/security">security page</a>.</p>
+    <h2 id="practice">Practice mode</h2>
+    <p>The <a href="/practice">practice page</a> lets you go long or short on stock futures with pretend dollars. It has nothing to do with KizuiRouter: no contract, no wallet and no token is involved, and no position there exists anywhere but in your browser.</p>
+    <p>Prices, order book and candles are real and come from the trade.xyz markets on Hyperliquid. An order takes the prices that stand in the book, so a large one fills worse. With <code>m</code> for the market's highest leverage, a position is liquidated at:</p>
+    <pre class="formula"><code>long:  (cost - margin) / (shares * (1 - 1 / 2m))
+short: (cost + margin) / (shares * (1 + 1 / 2m))</code></pre>
+    <p>Results are after the market's fee for opening and closing. Funding is shown and not charged, so a position held for days would have done a little better or worse for real.</p>
     <h2 id="api">The API</h2>
     <p>Read-only JSON, no key, 60 requests a minute for each address. Amounts are decimal strings, so no digit is lost. A null means a value could not be read; it never means zero.</p>
     <h3>Every stock</h3>
@@ -100,6 +106,7 @@ net spread = (net price - Wall Street) / Wall Street, in basis points</code></pr
       <li><a href="#impact">Price impact</a></li>
       <li><a href="#stocks">Which stocks are listed</a></li>
       <li><a href="#router">What the router guarantees</a></li>
+      <li><a href="#practice">Practice mode</a></li>
       <li><a href="#api">The API</a></li>
       <li><a href="#answers">Reading an answer</a></li>
     </ul>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Practice, Kizui</title>
+  <!-- include head.html -->
+  <script type="module" src="/js/practice.js"></script>
+</head>
+<body class="wide" data-bar="Practice: real prices, pretend money. Nothing on this page is a trade.">
+<!-- include header.html -->
+
+<main class="practice">
+  <div class="practice-top">
+    <div>
+      <h1>Practice</h1>
+      <p class="dim">Go long or short on live stock futures with 10,000 pretend dollars.</p>
+    </div>
+    <div class="practice-account" data-practice="money"></div>
+  </div>
+  <div class="practice-grid">
+    <section class="practice-markets" aria-label="Markets" data-practice="markets">
+      <div class="panel" role="status">
+        <span class="sr-only">Loading the markets</span>
+        <div aria-hidden="true">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+      </div>
+    </section>
+    <section class="practice-head" aria-label="The chosen stock" data-practice="head"></section>
+    <section class="practice-chart" aria-label="Chart" data-practice="chart"></section>
+    <section class="practice-book" aria-label="Order book and trades" data-practice="book"></section>
+    <section class="practice-ticket" aria-label="New position" data-practice="ticket"></section>
+    <section class="practice-lists" aria-label="Your practice positions" data-practice="positions"></section>
+  </div>
+  <p class="as-of" data-practice="source"></p>
+  <section class="practice-rules">
+    <h2>How practice works</h2>
+    <ul>
+      <li>The account is pretend. It starts with 10,000 practice dollars and lives only in this browser. Nothing can be paid in or out.</li>
+      <li>The prices are real. An order is filled against the live order book, level by level, so a large one gets a worse price, as it would for real.</li>
+      <li>Every result is after the market's own fee, to open and to close. Funding, which holders of real futures pay or receive every hour, is shown but not charged.</li>
+      <li>A position is liquidated when what is left of its margin falls to half of what the market's highest leverage asks for. Here the whole margin is then gone.</li>
+      <li>Liquidation, take profit and stop loss follow the mark price while the page is open. For the time you were away they are read from past trades, minute by minute while those are still kept. If one candle reached both your stop and your target, it counts as the stop.</li>
+      <li>Only stocks with a live futures market are here. The others can be bought and sold on the <a href="/desk">desk</a>.</li>
+      <li>Your browser reads the figures straight from Hyperliquid, which sees your internet address as any website does. Nothing about your practice account is sent.</li>
+      <li>Practice is not advice. With real money, leverage can lose all of it within minutes.</li>
+    </ul>
+  </section>
+</main>
+
+<!-- include footer.html -->
+</body>
+</html>

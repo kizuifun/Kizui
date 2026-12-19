@@ -69,6 +69,15 @@ function fillIn(text, partials) {
 const markMenu = (html, path) => html.replace(/<header[\s\S]*?<\/header>/, (header) => header.replaceAll(`<a href="${path}">`, `<a aria-current="page" href="${path}">`));
 
 /**
+ * A page can say something of its own in the bar at the top: <body data-bar="...">.
+ * @param {string} html
+ */
+function writeBar(html) {
+  const own = /<body[^>]* data-bar="([^"]+)"/.exec(html)?.[1];
+  return own ? html.replace(/(<div class="bar">\s*<p>)[^<]*/, (_, before) => before + own) : html;
+}
+
+/**
  * Every script a page needs at once, so that the browser can fetch them all together instead of one after another.
  * @param {string} html
  * @returns {Promise<string[]>} Addresses, as the page names them.
@@ -97,7 +106,7 @@ async function writePages() {
     const page = fillIn(await readFile(join(web, "pages", name), "utf8"), partials);
     if (page.includes("<!-- include")) throw new Error(`${name} still names a partial`);
     const ahead = (await scriptsOf(page)).map((path) => `  <link rel="modulepreload" href="${path}">\n`).join("");
-    await writeFile(join(dist, name), markMenu(page.replace("</head>", `${ahead}</head>`), `/${name.replace(".html", "")}`));
+    await writeFile(join(dist, name), markMenu(writeBar(page).replace("</head>", `${ahead}</head>`), `/${name.replace(".html", "")}`));
   }
   return names.length;
 }

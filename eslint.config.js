@@ -6,7 +6,7 @@ const globals = (names) => Object.fromEntries(names.split(" ").map((name) => [na
 const EVERYWHERE =
   "AbortController AbortSignal atob btoa clearInterval clearTimeout console crypto DOMException Event EventTarget fetch Headers performance queueMicrotask Request Response setInterval setTimeout structuredClone TextDecoder TextEncoder URL URLSearchParams";
 const BROWSER =
-  "addEventListener cancelAnimationFrame CustomEvent devicePixelRatio dispatchEvent document Element getComputedStyle history HTMLElement innerHeight innerWidth IntersectionObserver localStorage location matchMedia MutationObserver navigator Node Path2D removeEventListener requestAnimationFrame ResizeObserver scrollX scrollY sessionStorage window";
+  "addEventListener cancelAnimationFrame CustomEvent devicePixelRatio dispatchEvent document Element getComputedStyle history HTMLElement innerHeight innerWidth IntersectionObserver localStorage location matchMedia MutationObserver navigator Node Path2D removeEventListener requestAnimationFrame ResizeObserver scrollX scrollY sessionStorage WebSocket window";
 
 export default [
   { ignores: ["**/dist/**", "**/.wrangler/**", "contracts/**", "promo/**"] },

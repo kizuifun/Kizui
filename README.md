@@ -201,8 +201,17 @@ migrations/         the PostgreSQL schema, applied in order
 scripts/            build-html, migrate, discover, and queries to check the database
 ```
 
-The pages are `/`, `/desk`, `/dislocations`, `/history`, `/mcp`, `/docs`, `/security`
-and `/about`. Every figure on them comes from the API; no page computes a price.
+The pages are `/`, `/desk`, `/practice`, `/dislocations`, `/history`, `/mcp`, `/docs`,
+`/security` and `/about`. Except on `/practice`, every figure comes from the API and no page
+computes a price.
+
+`/practice` is a place to go long or short on stock futures with pretend money. The prices, the
+order book and the candles are real: the browser reads them from Hyperliquid's public data.
+The account lives in the browser's local storage. Nothing on the page is a trade, and it never
+asks a wallet for anything. The rules, such as fees and liquidation, are in
+[`practice-rules.js`](apps/web/public/js/practice-rules.js), as integer arithmetic with
+[tests](apps/web/test/practice.test.js).
+
 `/styleguide` shows the components they are built from.
 
 There is no framework, no TypeScript and no bundler for our own code. The pages are HTML, the

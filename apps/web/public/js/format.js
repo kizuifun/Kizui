@@ -25,6 +25,20 @@ export function exact(text) {
 }
 
 /**
+ * An amount of dollars that is a bigint already.
+ * @param {bigint} value
+ * @param {number} decimals
+ * @param {number} [places]
+ * @param {boolean} [signed]
+ * @returns {string}
+ */
+export function money(value, decimals, places = 2, signed = false) {
+  const unit = 10n ** BigInt(decimals - places);
+  const cut = value < 0n && value % unit !== 0n ? value - unit : value;
+  return formatFixed(cut, decimals, { prefix: "$", maxFraction: places, padFraction: true, signed });
+}
+
+/**
  * @param {string | null} text
  * @param {number} [places]
  * @param {boolean} [signed]
@@ -32,11 +46,14 @@ export function exact(text) {
  */
 export function usd(text, places = 2, signed = false) {
   const value = exact(text);
-  if (value === null) return null;
-  const unit = 10n ** BigInt(DECIMALS - places);
-  const cut = value < 0n && value % unit !== 0n ? value - unit : value;
-  return formatFixed(cut, DECIMALS, { prefix: "$", maxFraction: places, padFraction: true, signed });
+  return value === null ? null : money(value, DECIMALS, places, signed);
 }
+
+/**
+ * A futures price with 8 decimals, to five figures and never fewer than two places.
+ * @param {bigint} value
+ */
+export const price = (value) => money(value, 8, value >= 100n * 10n ** 8n ? 2 : value >= 10n * 10n ** 8n ? 3 : 4);
 
 /**
  * Gas is a fraction of a cent here, so it keeps every digit the API sends.
