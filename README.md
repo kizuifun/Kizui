@@ -212,6 +212,9 @@ packages that the browser needs: viem and Privy. Both load only when somebody us
 [`worker.js`](apps/web/src/worker.js) answers `/api`; Cloudflare serves the rest as files.
 [MIGRATION.md](MIGRATION.md) says where each file of the earlier version went.
 
+If a snapshot fails, the Worker tries once more two minutes later. If that fails too, the
+snapshot stays missing and the charts show a gap.
+
 Five-minute readings are kept for seven days. Older ones become one row an hour.
 
 ## Run it yourself

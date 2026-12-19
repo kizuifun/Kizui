@@ -6,7 +6,12 @@ workers_dev = false
 preview_urls = false
 
 [triggers]
-crons = ["*/5 * * * *"]
+# Every five minutes, and once more two minutes later in case that one failed. See src/index.js.
+crons = ["*/5 * * * *", "2-59/5 * * * *"]
+
+# Keeps the log, which says why when a snapshot is missing.
+[observability]
+enabled = true
 
 # The Hyperdrive config kizui-db. Both Workers use the same one.
 [[hyperdrive]]
