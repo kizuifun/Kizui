@@ -1,6 +1,8 @@
 {
   "name": "kizui",
   "private": true,
+  "homepage": "https://kizui.fun",
+  "repository": "github:kizuifun/Kizui",
   "type": "module",
   "workspaces": [
     "packages/*",
