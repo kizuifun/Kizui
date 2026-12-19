@@ -37,3 +37,12 @@ export function XIcon({ size }: { size: number }) {
     </svg>
   );
 }
+
+/** An envelope, for signing in by email. */
+export function MailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path d="M3 5.5h18v13H3zM3 6.5l9 7 9-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  );
+}

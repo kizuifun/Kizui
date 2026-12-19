@@ -7,6 +7,7 @@ import {
   useConnectWallet,
   useCreateWallet,
   useExportWallet,
+  useLogin,
   useLoginWithOAuth,
   usePrivy,
   useWallets,
@@ -14,11 +15,12 @@ import {
   type PrivyClientConfig,
 } from "@privy-io/react-auth";
 import { useEffect, useRef, useState } from "react";
-import { adopt, privyFailed, privySettled, type PrivyWant } from "./wallet.ts";
+import { GOOGLE_ICON } from "./site.ts";
+import { adopt, PRIVY, privyFailed, privySettled, type PrivyWant } from "./wallet.ts";
 
 /*
- * Google sign-in, and the wallets that need a QR code. All of it comes from
- * Privy, and this file is the only one that imports it. It is large, so it is
+ * Sign-in with Google or by email, and the wallets that need a QR code. All of it
+ * comes from Privy, and this file is the only one that imports it. It is large, so it is
  * loaded when somebody asks for it and never on the server.
  */
 
@@ -28,7 +30,7 @@ const RETURN_TIMEOUT_MS = 30_000;
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue("--forest").trim() as `#${string}`;
 
 const configOf = (): PrivyClientConfig => ({
-  loginMethods: ["google"],
+  loginMethods: ["google", "email"],
   defaultChain: robinhoodViemChain,
   supportedChains: [robinhoodViemChain],
   // The wallet is made below, once, and the owner is asked before every transaction.
@@ -54,26 +56,31 @@ function Bridge({ want }: { want: PrivyWant }) {
   const { createWallet } = useCreateWallet();
   const { exportWallet } = useExportWallet();
   const { initOAuth } = useLoginWithOAuth({ onError: (code) => privyFailed(`Google sign-in did not finish (${code}).`) });
+  const { login } = useLogin({
+    onError: (code) => (code === "exited_auth_flow" ? privySettled() : privyFailed(`Email sign-in did not finish (${code}).`)),
+  });
   const { connectWallet } = useConnectWallet({
     onSuccess: ({ wallet }) => void take(wallet as ConnectedWallet),
     onError: () => privySettled(),
   });
   const answered = useRef(0);
+  const prompted = useRef(0);
   const creating = useRef(false);
 
-  const take = async (wallet: ConnectedWallet, google = false) => {
+  const take = async (wallet: ConnectedWallet, own = false) => {
     try {
-      if (google) await wallet.switchChain(robinhoodChain.chainId);
+      if (own) await wallet.switchChain(robinhoodChain.chainId);
       const provider = await wallet.getEthereumProvider();
       // Typed as text, but Privy's own wallet carries a component here.
       const icon: unknown = wallet.meta.icon;
+      const google = own && user?.google !== undefined;
       await adopt(
         {
-          id: google ? "privy" : `privy:${wallet.walletClientType}`,
-          name: google ? "Google wallet" : wallet.meta.name,
-          icon: typeof icon === "string" && icon.startsWith("data:image/") ? icon : null,
+          id: own ? PRIVY : `privy:${wallet.walletClientType}`,
+          name: google ? "Google wallet" : own ? "Email wallet" : wallet.meta.name,
+          icon: google ? GOOGLE_ICON : typeof icon === "string" && icon.startsWith("data:image/") ? icon : null,
           provider,
-          ...(google && { exportKey: () => exportWallet({ address: wallet.address }), leave: logout }),
+          ...(own && { exportKey: () => exportWallet({ address: wallet.address }), leave: logout }),
         },
         wallet.address,
       );
@@ -83,7 +90,7 @@ function Bridge({ want }: { want: PrivyWant }) {
   };
 
   useEffect(() => {
-    if (error) privyFailed(messageOf(error, "Google sign-in could not be loaded."));
+    if (error) privyFailed(messageOf(error, "Sign-in could not be loaded."));
   }, [error]);
 
   // If Google sent somebody back without an answer, say so instead of waiting for ever.
@@ -105,6 +112,14 @@ function Bridge({ want }: { want: PrivyWant }) {
     if (!authenticated) {
       // On the way back from Google, Privy is still reading the answer in the address.
       if (want.what === "return") return;
+      // Stays unanswered until the code from the email is in, then goes on below.
+      if (want.what === "email") {
+        if (prompted.current !== want.n) {
+          prompted.current = want.n;
+          login({ loginMethods: ["email"] });
+        }
+        return;
+      }
       answered.current = want.n;
       if (want.what === "google") initOAuth({ provider: "google" }).catch((err: unknown) => privyFailed(messageOf(err, "Google sign-in did not start.")));
       else privySettled(true);

@@ -294,8 +294,8 @@ the new address in [`chain.ts`](packages/sdk/src/chain.ts).
   out of date by the next.
 - **The site never holds a key.** It can send a swap to your own wallet, which asks you
   first: once to approve exactly the amount of that trade, once for the swap.
-  With Google sign-in the wallet is made and kept by Privy, an outside company, and its
-  key can be exported at any time.
+  If you sign in with Google or by email, the wallet is made and kept by Privy, an
+  outside company, and its key can be exported at any time.
 - **Wall Street prices come from an outside provider** and can be late. During the
   regular session a price older than 15 minutes is not used.
 - **A dollar of USDG is counted as one US dollar.**

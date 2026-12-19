@@ -23,7 +23,7 @@ export interface FoundWallet {
 
 /** What Privy was loaded for: a sign-in, the way back from one, the wallet of the last visit, or the longer list of wallets. */
 export interface PrivyWant {
-  readonly what: "google" | "return" | "restore" | "more";
+  readonly what: "google" | "email" | "return" | "restore" | "more";
   /** Goes up with every request. */
   readonly n: number;
 }
@@ -110,7 +110,7 @@ function start(): void {
   dispatchEvent(new Event("eip6963:requestProvider"));
   if (PRIVY_APP_ID !== null) {
     if (new URLSearchParams(location.search).has("privy_oauth_code")) askPrivy("return");
-    else if (remembered() === GOOGLE) askPrivy("restore");
+    else if (remembered() === PRIVY) askPrivy("restore");
   }
   setTimeout(() => {
     const legacy = (globalThis as { ethereum?: WalletProvider }).ethereum;
@@ -140,11 +140,12 @@ async function attach(wallet: FoundWallet, account: Address): Promise<void> {
   set({ connection: { ...wallet, account, onChain }, error: null });
 }
 
-export const GOOGLE = "privy";
+/** The wallet Privy made, whether its owner signed in with Google or by email. */
+export const PRIVY = "privy";
 
 /** Loads Privy if it has to, and asks it for something. */
 export function askPrivy(what: PrivyWant["what"]): void {
-  set({ privy: { what, n: (state.privy?.n ?? 0) + 1 }, asking: what === "restore" ? null : GOOGLE, error: null });
+  set({ privy: { what, n: (state.privy?.n ?? 0) + 1 }, asking: what === "restore" ? null : PRIVY, error: null });
 }
 
 /** Privy is done and there is no wallet. `forget` when the sign-in of the last visit has run out. */

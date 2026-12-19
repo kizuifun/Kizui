@@ -74,7 +74,7 @@ export default function SecurityPage() {
           <li>Each stock token is issued by someone else. Kizui checks that it behaves like a tokenized stock, not who stands behind it.</li>
           <li>Wall Street prices come from an outside provider and can be late. Every figure shows when its price was set.</li>
           {PRIVY_APP_ID !== null && (
-            <li>If you sign in with Google, your wallet is made and kept by Privy, an outside company. Kizui never sees its key. You can export the key from the wallet window at any time.</li>
+            <li>If you sign in with Google or by email, your wallet is made and kept by Privy, an outside company. Kizui never sees its key. You can export the key from the wallet window at any time.</li>
           )}
           <li>KizuiRouter has been tested against a copy of the live chain. No outside audit of it has been published.</li>
         </ul>

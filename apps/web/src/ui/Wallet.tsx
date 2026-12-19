@@ -6,10 +6,9 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button, DataRows } from "./components.tsx";
 import { Copy } from "./Copy.tsx";
 import { shortAddress } from "./figures.ts";
-import { explorerAddress, PRIVY_APP_ID } from "./site.ts";
-import { askPrivy, connect, disconnect, openWallet, switchChain, useHolding, useWallet, GOOGLE, type Connection, type HoldingState, type WalletState } from "./wallet.ts";
-
-const GOOGLE_ICON = "/wallets/google.png";
+import { MailIcon } from "./Mark.tsx";
+import { explorerAddress, GOOGLE_ICON, PRIVY_APP_ID } from "./site.ts";
+import { askPrivy, connect, disconnect, openWallet, switchChain, useHolding, useWallet, PRIVY, type Connection, type HoldingState, type WalletState } from "./wallet.ts";
 
 /** Wallets to offer where none was found. The icons are the makers' own, from their app store pages. `app` opens this page inside the wallet's own browser, for a phone. */
 const KNOWN = [
@@ -69,7 +68,7 @@ function WalletIcon({ icon, name }: { icon: string | null; name: string }) {
   );
 }
 
-function ChooseWallet({ found, asking }: Pick<WalletState, "found" | "asking">) {
+function ChooseWallet({ found, asking, privy }: Pick<WalletState, "found" | "asking" | "privy">) {
   const touch = useSyncExternalStore(onTouchChange, () => matchMedia(TOUCH).matches, () => false);
   const others = KNOWN.filter((k) => !found.some((w) => w.id === k.id) && (!touch || k.app));
   return (
@@ -78,9 +77,20 @@ function ChooseWallet({ found, asking }: Pick<WalletState, "found" | "asking">) 
         <div className="wallet-first">
           <Button primary disabled={asking !== null} onClick={() => askPrivy("google")}>
             <WalletIcon icon={GOOGLE_ICON} name="Google" />
-            {asking === GOOGLE ? "Opening" : "Continue with Google"}
+            {asking === PRIVY && privy?.what !== "email" ? "Opening" : "Continue with Google"}
           </Button>
-          <p className="note">No wallet yet? Sign in with Gmail and Privy makes one for you.</p>
+          <Button
+            disabled={asking !== null}
+            onClick={() => {
+              // Privy draws its own window, which has to be on top.
+              openWallet(false);
+              askPrivy("email");
+            }}
+          >
+            <MailIcon />
+            Continue with email
+          </Button>
+          <p className="note">No wallet yet? Sign in with Google or your email and Privy makes one for you.</p>
         </div>
       )}
       {found.length > 0 ? (
@@ -137,7 +147,7 @@ function Connected({ connection }: { connection: Connection }) {
   return (
     <>
       <div className="account">
-        <WalletIcon icon={connection.id === GOOGLE ? GOOGLE_ICON : connection.icon} name={connection.name} />
+        <WalletIcon icon={connection.icon} name={connection.name} />
         <span className="address">
           <a href={explorerAddress(connection.account)} title={connection.account}>
             {shortAddress(connection.account)}
@@ -223,7 +233,7 @@ export function WalletButton() {
             </p>
           )}
           {/* Built when it is opened, so that nothing is read for a closed window. */}
-          {open && (connection ? <Connected connection={connection} /> : <ChooseWallet found={found} asking={asking} />)}
+          {open && (connection ? <Connected connection={connection} /> : <ChooseWallet found={found} asking={asking} privy={privy} />)}
         </div>
       </dialog>
       {PRIVY_APP_ID !== null && privy && <Privy appId={PRIVY_APP_ID} want={privy} />}
