@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { hexToString } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { isRejection, parseRouterCall, signIn, switchToRobinhoodChain, TradeError, type WalletProvider } from "../src/trade.js";
+import { isRejection, parseRouterCall, signIn, switchToRobinhoodChain, TradeError } from "../src/trade.js";
 
 const STOCK = "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373";
-const call = (args: string[], name = "buyStock") => ({ signature: `${name}(address,uint24,uint256,uint256,uint256)`, args });
+const call = (args, name = "buyStock") => ({ signature: `${name}(address,uint24,uint256,uint256,uint256)`, args });
 
 describe("parseRouterCall", () => {
   it("reads back exactly what the API sent", () => {
@@ -28,14 +28,14 @@ describe("parseRouterCall", () => {
 });
 
 /** A wallet that starts on `chain` and knows the chains in `known`. */
-function wallet(chain: number, known: number[], refuse: string[] = []) {
-  const asked: string[] = [];
-  const provider: WalletProvider = {
+function wallet(chain, known, refuse = []) {
+  const asked = [];
+  const provider = {
     async request({ method, params }) {
       asked.push(method);
       if (refuse.includes(method)) throw Object.assign(new Error("no"), { code: 4001 });
       if (method === "eth_chainId") return `0x${chain.toString(16)}`;
-      const id = Number((params as [{ chainId: string }])[0].chainId);
+      const id = Number(params[0].chainId);
       if (method === "wallet_addEthereumChain") known.push(id);
       else if (!known.includes(id)) throw Object.assign(new Error("unknown chain"), { code: 4902 });
       else chain = id;
@@ -70,13 +70,13 @@ describe("signIn", () => {
   const other = privateKeyToAccount(generatePrivateKey());
   const asks = { account: owner.address, origin: "https://kizui.fun", statement: "Connect.", expiresAt: new Date(Date.now() + 60_000) };
   /** Signs with `signer`, or declines for null. Reads nothing from a chain. */
-  const signing = (signer: typeof owner | null) => {
-    const signed: string[] = [];
-    const provider: WalletProvider = {
+  const signing = (signer) => {
+    const signed = [];
+    const provider = {
       async request({ method, params }) {
         if (method !== "personal_sign") throw new Error("no chain here");
         if (!signer) throw Object.assign(new Error("no"), { code: 4001 });
-        const raw = (params as [`0x${string}`])[0];
+        const raw = params[0];
         signed.push(hexToString(raw));
         return signer.signMessage({ message: { raw } });
       },

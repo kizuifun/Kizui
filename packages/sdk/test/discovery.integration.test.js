@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createKizuiClient } from "../src/client.js";
 import { discoverStocks } from "../src/discovery.js";
 
-declare const process: { env: Record<string, string | undefined> };
-
 /**
  * Live discovery against the chain. Skipped unless KIZUI_LIVE_RPC is set:
  *   KIZUI_LIVE_RPC=1                       use the chain's public RPC

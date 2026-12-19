@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { formatFixed, parseFixed } from "../src/format.js";
 import { sellAmountRaw } from "../src/normalize.js";
-import { evaluateSell, minAmountOut, routerCall, type LegQuoteInput } from "../src/quote.js";
+import { evaluateSell, minAmountOut, routerCall } from "../src/quote.js";
 import { E18, GAS, POOL_A, POOL_B, STOCK, USD, WALL_ST_100, leg, sellOut, spot } from "./fixtures.js";
 
 const SIZE = 2500n * USD;
 
-function sell(legs: (amount: bigint) => LegQuoteInput[], ui = E18) {
-  const amount = sellAmountRaw(SIZE, WALL_ST_100.priceE18!, ui, 18);
+function sell(legs, ui = E18) {
+  const amount = sellAmountRaw(SIZE, WALL_ST_100.priceE18, ui, 18);
   return evaluateSell({
     stock: STOCK,
     usdSizeE6: SIZE,
@@ -28,7 +28,7 @@ describe("evaluateSell", () => {
     expect(sellAmountRaw(SIZE, 100n * E18, 2n * E18, 18)).toBe((25n * E18) / 2n);
     const q = sell((a) => [leg(POOL_A, 500, a, sellOut(a, spot(0n) * 2n, 500))], 2n * E18);
     expect(q.sharesInE18).toBe(25n * E18);
-    expect(q.best.netSpreadBps! < 0n).toBe(true);
+    expect(q.best.netSpreadBps < 0n).toBe(true);
   });
 
   it("is below Wall Street at parity, because the fee and gas come out", () => {
@@ -51,13 +51,13 @@ describe("routerCall", () => {
   const q = sell((a) => [leg(POOL_A, 500, a, sellOut(a, spot(0n), 500)), { ...leg(POOL_B, 500, a, 1n), routable: false }]);
 
   it("carries the quoted input and the same floor minAmountOut gives", () => {
-    const call = routerCall("sell", STOCK.address, q.best, 50n, 123n)!;
+    const call = routerCall("sell", STOCK.address, q.best, 50n, 123n);
     expect(call.functionName).toBe("sellStock");
     expect(call.args).toEqual([STOCK.address, 500, q.best.amountInRaw, minAmountOut(q.best, 50n).minAmountOutRaw, 123n]);
   });
 
   it("is null for a pool the router cannot execute", () => {
-    expect(routerCall("sell", STOCK.address, q.pools.find((p) => !p.routable)!, 50n, 123n)).toBeNull();
+    expect(routerCall("sell", STOCK.address, q.pools.find((p) => !p.routable), 50n, 123n)).toBeNull();
   });
 });
 

@@ -1,7 +1,10 @@
-import type { Address } from "viem";
 import { erc8056Abi } from "./abis.js";
-import type { KizuiClient } from "./client.js";
-import type { FeeTier } from "./types.js";
+
+/**
+ * @import { Address } from "viem"
+ * @import { KizuiClient } from "./client.js"
+ * @import { FeeTier } from "./types.js"
+ */
 
 /** 1.0 in 18-decimal fixed point. */
 export const E18 = 10n ** 18n;
@@ -15,8 +18,11 @@ export const E18 = 10n ** 18n;
  *   effectiveSharePrice = rawPoolPrice * 1e18 / uiMultiplier
  *
  * Both arguments and the result are 1e18 fixed point. Rounds down.
+ * @param {bigint} rawPoolPriceE18
+ * @param {bigint} uiMultiplierE18
+ * @returns {bigint}
  */
-export function effectiveSharePrice(rawPoolPriceE18: bigint, uiMultiplierE18: bigint): bigint {
+export function effectiveSharePrice(rawPoolPriceE18, uiMultiplierE18) {
   if (uiMultiplierE18 <= 0n) throw new RangeError("effectiveSharePrice: uiMultiplier must be positive");
   if (rawPoolPriceE18 < 0n) throw new RangeError("effectiveSharePrice: price must not be negative");
   return (rawPoolPriceE18 * E18) / uiMultiplierE18;
@@ -25,8 +31,12 @@ export function effectiveSharePrice(rawPoolPriceE18: bigint, uiMultiplierE18: bi
 /**
  * Converts a raw token amount to Wall Street shares in 1e18 fixed point:
  * shares = tokens * uiMultiplier / 1e18. Rounds down.
+ * @param {bigint} amountRaw
+ * @param {number} decimals
+ * @param {bigint} uiMultiplierE18
+ * @returns {bigint}
  */
-export function tokensToSharesE18(amountRaw: bigint, decimals: number, uiMultiplierE18: bigint): bigint {
+export function tokensToSharesE18(amountRaw, decimals, uiMultiplierE18) {
   if (uiMultiplierE18 <= 0n) throw new RangeError("tokensToSharesE18: uiMultiplier must be positive");
   if (amountRaw < 0n) throw new RangeError("tokensToSharesE18: amount must not be negative");
   const tokensE18 = decimals <= 18 ? amountRaw * 10n ** BigInt(18 - decimals) : amountRaw / 10n ** BigInt(decimals - 18);
@@ -37,8 +47,13 @@ export function tokensToSharesE18(amountRaw: bigint, decimals: number, uiMultipl
  * Raw token units worth `usdSizeE6` at the Wall Street price. Rounds down.
  * A sell is sized this way because a pool price would size it by the very
  * figure being judged.
+ * @param {bigint} usdSizeE6
+ * @param {bigint} wallPriceE18
+ * @param {bigint} uiMultiplierE18
+ * @param {number} decimals
+ * @returns {bigint}
  */
-export function sellAmountRaw(usdSizeE6: bigint, wallPriceE18: bigint, uiMultiplierE18: bigint, decimals: number): bigint {
+export function sellAmountRaw(usdSizeE6, wallPriceE18, uiMultiplierE18, decimals) {
   if (usdSizeE6 <= 0n || wallPriceE18 <= 0n || uiMultiplierE18 <= 0n) {
     throw new RangeError("sellAmountRaw: size, price and multiplier must be positive");
   }
@@ -52,13 +67,14 @@ const Q192 = 2n ** 192n;
  * Uniswap V3 sqrtPriceX96. This is the raw (gross) pool price: no fee, no
  * price impact. It is used for liquidity valuation only, never for a verdict.
  * Rounds down.
+ * @param {object} args
+ * @param {bigint} args.sqrtPriceX96
+ * @param {boolean} args.baseIsToken0
+ * @param {number} args.baseDecimals
+ * @param {number} args.quoteDecimals
+ * @returns {bigint}
  */
-export function poolPriceE18(args: {
-  readonly sqrtPriceX96: bigint;
-  readonly baseIsToken0: boolean;
-  readonly baseDecimals: number;
-  readonly quoteDecimals: number;
-}): bigint {
+export function poolPriceE18(args) {
   const { sqrtPriceX96, baseIsToken0, baseDecimals, quoteDecimals } = args;
   if (sqrtPriceX96 <= 0n) throw new RangeError("poolPriceE18: pool is not initialized");
   // Uniswap V3: sqrtPriceX96^2 / 2^192 is raw token1 per raw token0.
@@ -76,23 +92,35 @@ const FEE_UNITS = 1_000_000n;
 /**
  * Output of a swap at the pool's spot price, after the pool fee and with no
  * price impact. Rounds down.
+ * @param {bigint} amountInRaw
+ * @param {FeeTier} fee
+ * @param {bigint} sqrtPriceX96
+ * @param {boolean} inIsToken0
+ * @returns {bigint}
  */
-export function spotOutRaw(amountInRaw: bigint, fee: FeeTier, sqrtPriceX96: bigint, inIsToken0: boolean): bigint {
+export function spotOutRaw(amountInRaw, fee, sqrtPriceX96, inIsToken0) {
   if (sqrtPriceX96 <= 0n) throw new RangeError("spotOutRaw: pool is not initialized");
   const afterFee = amountInRaw * (FEE_UNITS - BigInt(fee));
   const ratio = sqrtPriceX96 * sqrtPriceX96;
   return inIsToken0 ? (afterFee * ratio) / (FEE_UNITS * Q192) : (afterFee * Q192) / (FEE_UNITS * ratio);
 }
 
-/** A value read on chain, with the block it was read at and who answered. */
-export interface BlockReading<T> {
-  readonly value: T;
-  readonly blockNumber: bigint;
-  readonly rpcUrl: string;
-}
+/**
+ * A value read on chain, with the block it was read at and who answered.
+ * @template T
+ * @typedef {object} BlockReading
+ * @property {T} value
+ * @property {bigint} blockNumber
+ * @property {string} rpcUrl
+ */
 
 export class MultiplierUnavailableError extends Error {
-  constructor(token: Address, blockNumber: bigint, reason: string) {
+  /**
+   * @param {Address} token
+   * @param {bigint} blockNumber
+   * @param {string} reason
+   */
+  constructor(token, blockNumber, reason) {
     super(`uiMultiplier() of ${token} at block ${blockNumber} unavailable: ${reason}`);
     this.name = "MultiplierUnavailableError";
   }
@@ -101,14 +129,14 @@ export class MultiplierUnavailableError extends Error {
 /**
  * Reads uiMultiplier() live at `blockNumber`. Never cached and never assumed
  * to be 1e18: a failed or zero read throws.
+ * @param {KizuiClient} client
+ * @param {Address} token
+ * @param {bigint} blockNumber
+ * @returns {Promise<BlockReading<bigint>>}
  */
-export async function readUiMultiplier(
-  client: KizuiClient,
-  token: Address,
-  blockNumber: bigint,
-): Promise<BlockReading<bigint>> {
+export async function readUiMultiplier(client, token, blockNumber) {
   const session = client.session();
-  let value: bigint;
+  let value;
   try {
     value = await session.publicClient.readContract({
       address: token,
@@ -117,7 +145,7 @@ export async function readUiMultiplier(
       blockNumber,
     });
   } catch (err) {
-    throw new MultiplierUnavailableError(token, blockNumber, err instanceof Error ? err.message.split("\n")[0]! : String(err));
+    throw new MultiplierUnavailableError(token, blockNumber, err instanceof Error ? err.message.split("\n")[0] : String(err));
   }
   if (value === 0n) throw new MultiplierUnavailableError(token, blockNumber, "returned 0");
   const rpcUrl = session.answeredBy()[0];

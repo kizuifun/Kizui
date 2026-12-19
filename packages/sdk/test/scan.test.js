@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encodeAbiParameters, encodeEventTopics, getAddress, numberToHex, type Address } from "viem";
+import { encodeAbiParameters, encodeEventTopics, getAddress, numberToHex } from "viem";
 import { erc8056Abi, uniswapV3FactoryAbi } from "../src/abis.js";
 import { robinhoodChain } from "../src/chain.js";
 import { createKizuiClient, isRpcRefusal, multicallChunks, PATIENT_PAUSES_MS, StateUnavailableError } from "../src/client.js";
@@ -8,14 +8,11 @@ import { poolCreatedLogs } from "../src/discovery.js";
 const QUOTE = getAddress(robinhoodChain.usdg);
 const URL = "https://rpc.test";
 
-type Rpc = { method: string; params: unknown[] };
-type Reply = ({ result: unknown } | { error: { code: number; message: string } }) & { status?: number } | "429" | "timeout";
-
 /** Replaces fetch with a scripted RPC; no network. */
-function stubRpc(reply: (req: Rpc, n: number) => Reply): Rpc[] {
-  const seen: Rpc[] = [];
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
-    const req = JSON.parse(init.body) as Rpc;
+function stubRpc(reply) {
+  const seen = [];
+  vi.stubGlobal("fetch", async (_url, init) => {
+    const req = JSON.parse(init.body);
     seen.push(req);
     const r = reply(req, seen.length);
     if (r === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
@@ -26,13 +23,13 @@ function stubRpc(reply: (req: Rpc, n: number) => Reply): Rpc[] {
   return seen;
 }
 
-const range = (req: Rpc) => {
-  const p = req.params[0] as { fromBlock: string; toBlock: string };
-  return [BigInt(p.fromBlock), BigInt(p.toBlock)] as const;
+const range = (req) => {
+  const p = req.params[0];
+  return [BigInt(p.fromBlock), BigInt(p.toBlock)];
 };
 
 /** One PoolCreated log per pool, placed at `block`. */
-function poolLog(block: bigint, pool: Address) {
+function poolLog(block, pool) {
   const event = uniswapV3FactoryAbi[1];
   const topics = encodeEventTopics({ abi: [event], eventName: "PoolCreated", args: { token0: QUOTE, token1: pool, fee: 500 } });
   return {
@@ -53,7 +50,7 @@ const POOLS = [5n, 30_000n, 49_999n, 50_000n, 99_999n].map((block, i) => ({
   block,
   pool: getAddress(numberToHex(BigInt(i + 1), { size: 20 })),
 }));
-const logsIn = (from: bigint, to: bigint) => POOLS.filter((p) => p.block >= from && p.block <= to).map((p) => poolLog(p.block, p.pool));
+const logsIn = (from, to) => POOLS.filter((p) => p.block >= from && p.block <= to).map((p) => poolLog(p.block, p.pool));
 
 const scan = () => poolCreatedLogs(createKizuiClient({ rpcUrls: [URL] }).publicClient, "token0", QUOTE, 0n, HEAD, 100_000n);
 
@@ -85,7 +82,7 @@ describe("poolCreatedLogs", () => {
 
   it("reports why the RPC refused when no useful range is accepted", async () => {
     stubRpc(() => ({ status: 400, error: { code: -32600, message: "Under the Free tier plan, up to a 10 block range." } }));
-    const err = await scan().catch((e: unknown) => e);
+    const err = await scan().catch((e) => e);
     expect(String(err)).toMatch(/Free tier plan/);
     expect(isRpcRefusal(err)).toBe(true);
   });
@@ -121,7 +118,7 @@ describe("multicallChunks", () => {
   const calls = Array.from({ length: 64 }, (_, i) => ({
     address: getAddress(numberToHex(BigInt(i + 1), { size: 20 })),
     abi: erc8056Abi,
-    functionName: "uiMultiplier" as const,
+    functionName: "uiMultiplier",
   }));
 
   it("throws at once, without splitting, when the block's state is gone", async () => {
@@ -140,7 +137,7 @@ describe("multicallChunks", () => {
     await vi.runAllTimersAsync();
     await failed;
     expect(seen.length).toBe(2);
-    expect(seen[1]!.params).toEqual(seen[0]!.params);
+    expect(seen[1].params).toEqual(seen[0].params);
   });
 
   it("does not split a chunk because of rate limiting", async () => {

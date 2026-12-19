@@ -9,44 +9,41 @@ import {
   quoteBuys,
   quoteSell,
   routerCall,
-  type BuyEvaluationInput,
 } from "../src/quote.js";
 import { spotOutRaw } from "../src/normalize.js";
-import type { KizuiClient } from "../src/client.js";
-import type { DiscoveryResult, Provenance } from "../src/types.js";
 import { E18, POOL_A, scenario, spot, STOCK, USD, WALL_ST_100 } from "./fixtures.js";
 
 /** What a naive tool would show: raw spot against Wall Street. Used only to prove the trap is real. */
-function grossBps(spotE18: bigint, wallE18: bigint): bigint {
+function grossBps(spotE18, wallE18) {
   return ((spotE18 - wallE18) * 10_000n) / wallE18;
 }
 
 describe("netSpreadBps", () => {
   it("is positive when the net price is above Wall Street", () => {
     const q = evaluateBuy(scenario({ buySpotE18: spot(100n), sellSpotE18: spot(0n) }));
-    expect(q.best.netSpreadBps! > 0n).toBe(true);
+    expect(q.best.netSpreadBps > 0n).toBe(true);
     expect(q.verdict).toBe("NOT_PROFITABLE");
   });
 
   it("is negative when the net price is below Wall Street", () => {
     const q = evaluateBuy(scenario({ buySpotE18: spot(-100n), sellSpotE18: spot(0n) }));
-    expect(q.best.netSpreadBps! < 0n).toBe(true);
+    expect(q.best.netSpreadBps < 0n).toBe(true);
   });
 
   it("is zero at exact parity, and parity is not a discount", () => {
     // No gas, no fee, a pool exactly at Wall Street: net price equals Wall Street.
-    const input: BuyEvaluationInput = { ...scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) }), gasPriceWei: 0n };
+    const input = { ...scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) }), gasPriceWei: 0n };
     const out = 25n * E18; // 2500 USD at exactly 100 USD
-    const q = evaluateBuy({ ...input, buys: [{ ...input.buys[0]!, amountOutRaw: out }], sells: [{ ...input.sells[0]!, amountInRaw: out }] });
+    const q = evaluateBuy({ ...input, buys: [{ ...input.buys[0], amountOutRaw: out }], sells: [{ ...input.sells[0], amountInRaw: out }] });
     expect(q.best.netPricePerShareE18).toBe(100n * E18);
     expect(q.best.netSpreadBps).toBe(0n);
     expect(q.verdict).toBe("NOT_PROFITABLE");
   });
 
   it("rounds against the buyer: a cost up, a discount toward zero", () => {
-    const input: BuyEvaluationInput = { ...scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) }), gasPriceWei: 0n };
-    const spreadFor = (out: bigint) => 
-      evaluateBuy({ ...input, buys: [{ ...input.buys[0]!, amountOutRaw: out }], sells: [{ ...input.sells[0]!, amountInRaw: out }] }).best.netSpreadBps;
+    const input = { ...scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) }), gasPriceWei: 0n };
+    const spreadFor = (out) =>
+      evaluateBuy({ ...input, buys: [{ ...input.buys[0], amountOutRaw: out }], sells: [{ ...input.sells[0], amountInRaw: out }] }).best.netSpreadBps;
     // 25 shares is parity: 0.4 bps dearer, then 1.6 bps cheaper.
     expect(spreadFor(25n * E18 - 10n ** 15n)).toBe(1n);
     expect(spreadFor(25n * E18 + 4n * 10n ** 15n)).toBe(-1n);
@@ -59,23 +56,23 @@ describe("verdict", () => {
     const buySpot = spot(-4n);
     expect(grossBps(buySpot, 100n * E18)).toBe(-4n);
     const q = evaluateBuy(scenario({ buySpotE18: buySpot, sellSpotE18: spot(0n), fee: 500 }));
-    expect(q.best.netSpreadBps! >= 0n).toBe(true);
+    expect(q.best.netSpreadBps >= 0n).toBe(true);
     expect(q.verdict).toBe("NOT_PROFITABLE");
   });
 
   it("a gross discount larger than fee plus gas, with a profitable exit, is PROFITABLE", () => {
     // Buy 100 bps under Wall Street, exit in another pool 50 bps over it.
     const q = evaluateBuy(scenario({ buySpotE18: spot(-100n), sellSpotE18: spot(50n), fee: 500 }));
-    expect(q.best.netSpreadBps! < 0n).toBe(true);
-    expect(q.roundTrip!.roundTripUsdE6 > 0n).toBe(true);
+    expect(q.best.netSpreadBps < 0n).toBe(true);
+    expect(q.roundTrip.roundTripUsdE6 > 0n).toBe(true);
     expect(q.verdict).toBe("PROFITABLE");
   });
 
   it("a discounted buy whose sell leg loses more than it gained is MARGINAL", () => {
     // Same discounted buy, but the only exit is 200 bps under Wall Street.
     const q = evaluateBuy(scenario({ buySpotE18: spot(-100n), sellSpotE18: spot(-200n), fee: 500 }));
-    expect(q.best.netSpreadBps! < 0n).toBe(true);
-    expect(q.roundTrip!.roundTripUsdE6 <= 0n).toBe(true);
+    expect(q.best.netSpreadBps < 0n).toBe(true);
+    expect(q.roundTrip.roundTripUsdE6 <= 0n).toBe(true);
     expect(q.verdict).toBe("MARGINAL");
   });
 
@@ -94,7 +91,7 @@ describe("verdict", () => {
   it("uses the multiplier: the same pool is cheaper per share when a token holds more shares", () => {
     const plain = evaluateBuy(scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n), uiMultiplierE18: E18 }));
     const accrued = evaluateBuy(scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n), uiMultiplierE18: (E18 * 102n) / 100n }));
-    expect(accrued.best.netPricePerShareE18! < plain.best.netPricePerShareE18!).toBe(true);
+    expect(accrued.best.netPricePerShareE18 < plain.best.netPricePerShareE18).toBe(true);
     expect(accrued.verdict).toBe("MARGINAL");
   });
 });
@@ -102,13 +99,13 @@ describe("verdict", () => {
 describe("ranking", () => {
   it("ranks every pool by net price per share and returns all of them", () => {
     const base = scenario({ buySpotE18: spot(-50n), sellSpotE18: spot(0n), fee: 3000 });
-    const cheap = { ...base.buys[0]!, pool: POOL_A, fee: 10000 as const, amountOutRaw: (base.buys[0]!.amountOutRaw! * 101n) / 100n };
-    const dear = { ...base.buys[0]!, pool: "0x00000000000000000000000000000000000000B3" as const, fee: 100 as const, amountOutRaw: (base.buys[0]!.amountOutRaw! * 99n) / 100n };
-    const failed = { ...base.buys[0]!, pool: "0x00000000000000000000000000000000000000B4" as const, amountOutRaw: null, gasUnits: null, failure: "reverted" };
-    const q = evaluateBuy({ ...base, buys: [dear, failed, cheap], sells: [{ ...base.sells[0]!, amountInRaw: cheap.amountOutRaw }] });
+    const cheap = { ...base.buys[0], pool: POOL_A, fee: 10000, amountOutRaw: (base.buys[0].amountOutRaw * 101n) / 100n };
+    const dear = { ...base.buys[0], pool: "0x00000000000000000000000000000000000000B3", fee: 100, amountOutRaw: (base.buys[0].amountOutRaw * 99n) / 100n };
+    const failed = { ...base.buys[0], pool: "0x00000000000000000000000000000000000000B4", amountOutRaw: null, gasUnits: null, failure: "reverted" };
+    const q = evaluateBuy({ ...base, buys: [dear, failed, cheap], sells: [{ ...base.sells[0], amountInRaw: cheap.amountOutRaw }] });
     expect(q.pools.map((p) => p.pool)).toEqual([cheap.pool, dear.pool, failed.pool]);
     expect(q.best.pool).toBe(cheap.pool); // the higher fee tier wins on net price
-    expect(q.pools[2]!.netPricePerShareE18).toBeNull();
+    expect(q.pools[2].netPricePerShareE18).toBeNull();
   });
 });
 
@@ -119,7 +116,7 @@ describe("minAmountOut", () => {
     const slippages = [0n, 1n, 5n, 30n, 50n, 100n, 1_000n, 9_999n];
     for (const amountOutRaw of amounts) {
       for (const slippageBps of slippages) {
-        let floor: bigint;
+        let floor;
         try {
           floor = minAmountOut({ amountOutRaw, provenance }, slippageBps).minAmountOutRaw;
         } catch {
@@ -134,18 +131,18 @@ describe("minAmountOut", () => {
   it("is computed from the net quote shown to the user", () => {
     const q = evaluateBuy(scenario({ buySpotE18: spot(-100n), sellSpotE18: spot(50n) }));
     const m = minAmountOut(q.best, 50n);
-    expect(m.minAmountOutRaw).toBe((q.best.amountOutRaw! * 9_950n) / 10_000n);
+    expect(m.minAmountOutRaw).toBe((q.best.amountOutRaw * 9_950n) / 10_000n);
     expect(m.provenance).toEqual(q.best.provenance);
   });
 });
 
 describe("provenance", () => {
   const good = scenario({ buySpotE18: spot(-100n), sellSpotE18: spot(50n) });
-  const goodProvenance: Provenance = evaluateBuy(good).provenance;
+  const goodProvenance = evaluateBuy(good).provenance;
 
   it("is carried by every returned object", () => {
     const q = evaluateBuy(good);
-    for (const obj of [q, q.best, q.roundTrip!, ...q.pools]) {
+    for (const obj of [q, q.best, q.roundTrip, ...q.pools]) {
       expect(obj.provenance.blockNumber).toBe(141_000_000n);
       expect(obj.provenance.rpcUrls).toEqual(["https://rpc.example.test"]);
       expect(obj.provenance.wallStTimestampIso).toBe(WALL_ST_100.timestampIso);
@@ -153,11 +150,11 @@ describe("provenance", () => {
     }
   });
 
-  const missing: Array<[string, BuyEvaluationInput]> = [
-    ["blockNumber", { ...good, blockNumber: undefined as unknown as bigint }],
+  const missing = [
+    ["blockNumber", { ...good, blockNumber: undefined }],
     ["rpcUrls", { ...good, rpcUrls: [] }],
     ["wallStTimestampIso", { ...good, wallSt: { ...WALL_ST_100, timestampIso: "" } }],
-    ["session", { ...good, wallSt: { ...WALL_ST_100, session: undefined as never } }],
+    ["session", { ...good, wallSt: { ...WALL_ST_100, session: undefined } }],
   ];
 
   it.each(missing)("evaluateBuy returns nothing without %s", (_field, input) => {
@@ -185,19 +182,19 @@ describe("provenance", () => {
     ["wallStTimestampIso", { ...goodProvenance, wallStTimestampIso: "not a time" }],
     ["session", { ...goodProvenance, session: "" }],
   ])("minAmountOut returns nothing without %s", (_field, provenance) => {
-    expect(() => minAmountOut({ amountOutRaw: 10n ** 18n, provenance: provenance as unknown as Provenance }, 50n)).toThrow(ProvenanceError);
+    expect(() => minAmountOut({ amountOutRaw: 10n ** 18n, provenance: provenance }, 50n)).toThrow(ProvenanceError);
   });
 
   it.each([
-    ["wallStTimestampIso", { ...WALL_ST_100, timestampIso: undefined as never }],
-    ["session", { ...WALL_ST_100, session: "lunch" as never }],
+    ["wallStTimestampIso", { ...WALL_ST_100, timestampIso: undefined }],
+    ["session", { ...WALL_ST_100, session: "lunch" }],
   ])("quoteBuy, quoteBuys and quoteSell return nothing without %s, before touching the network", async (_field, wallSt) => {
-    const untouchable = new Proxy({} as KizuiClient, {
+    const untouchable = new Proxy({}, {
       get() {
         throw new Error("network touched");
       },
     });
-    const base = { client: untouchable, discovery: {} as DiscoveryResult, usdSizeE6: 2500n * USD };
+    const base = { client: untouchable, discovery: {}, usdSizeE6: 2500n * USD };
     const stock = STOCK.address;
     await expect(quoteBuy({ ...base, stock, wallSt })).rejects.toThrow(ProvenanceError);
     await expect(quoteBuys({ ...base, items: [{ stock, wallSt }], compareWeth: false })).rejects.toThrow(ProvenanceError);
@@ -233,9 +230,9 @@ describe("price impact", () => {
 
   it("is what the quote lost against spot, rounded up, and never below zero", () => {
     const input = scenario({ buySpotE18: spot(0n), sellSpotE18: spot(0n) });
-    const out = input.buys[0]!.amountOutRaw!;
-    const impact = (spotOut: bigint | null) =>
-      evaluateBuy({ ...input, buys: [{ ...input.buys[0]!, spotOutRaw: spotOut }] }).best.priceImpactBps;
+    const out = input.buys[0].amountOutRaw;
+    const impact = (spotOut) =>
+      evaluateBuy({ ...input, buys: [{ ...input.buys[0], spotOutRaw: spotOut }] }).best.priceImpactBps;
     expect(impact(out)).toBe(0n);
     expect(impact(out + 1n)).toBe(1n);
     expect(impact(out * 2n)).toBe(5_000n);
