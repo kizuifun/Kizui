@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties, type PointerEvent } from "react";
 import type { History } from "./data.ts";
 import { newYork } from "./figures.ts";
-import { pointsOf, scaleOf, unbroken } from "./line.ts";
+import { pathOf, pointsOf, scaleOf } from "./line.ts";
 
 const MOST_ROWS = 100;
 
@@ -17,10 +17,7 @@ export function SpreadLine({ history }: { history: History }) {
   if (points.length === 0) return null;
 
   const { x, y } = scaleOf(points);
-  const line = unbroken(points)
-    // A reading on its own is drawn as a short dash, or it would not show at all.
-    .map((run) => (run.length === 1 ? `M${x(run[0]!) - 0.2} ${y(run[0]!.bps)}h.4` : `M${run.map((p) => `${x(p)} ${y(p.bps)}`).join("L")}`))
-    .join("");
+  const line = pathOf(points, (p) => p.bps, x, y);
   const zero = y(0);
   const highest = points.reduce((a, b) => (b.bps > a.bps ? b : a));
   const lowest = points.reduce((a, b) => (b.bps < a.bps ? b : a));

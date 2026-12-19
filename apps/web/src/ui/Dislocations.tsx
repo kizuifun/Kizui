@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AsOf } from "./AsOf.tsx";
 import { Button, Choice, Empty, Failed, Loading, Select, Table, VerdictBadge, type Column } from "./components.tsx";
-import { useSpreads, type Stock } from "./data.ts";
+import { isCopy, useSpreads, type Stock } from "./data.ts";
 import { amount, bps, exact, feeTier, usd } from "./figures.ts";
+import { StockLogo } from "./Logo.tsx";
 import { Num } from "./motion.tsx";
+import { useRoutePanel } from "./RoutePanel.tsx";
 import { FILTERS, NOTHING, type Filter } from "./verdict.ts";
 import { Window } from "./Window.tsx";
 
@@ -40,6 +42,7 @@ function sorted(stocks: readonly Stock[], key: Key, down: boolean): Stock[] {
 export function Dislocations() {
   const spreads = useSpreads();
   const { data, error, retry } = spreads;
+  const { opens, panel } = useRoutePanel();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [{ key, down }, setSort] = useState<{ key: Key; down: boolean }>({ key: "spread", down: false });
 
@@ -55,7 +58,14 @@ export function Dislocations() {
     ...rest,
   });
   const columns = [
-    column("symbol", { cell: (s) => <Link href={`/desk?symbol=${encodeURIComponent(s.symbol)}`}>{s.symbol}</Link> }),
+    column("symbol", {
+      cell: (s) => (
+        <Link className="with-logo" href={`/desk?symbol=${encodeURIComponent(s.symbol)}`} onClick={opens(s.symbol)}>
+          <StockLogo symbol={s.symbol} copy={data !== null && isCopy(s, data)} />
+          {s.symbol}
+        </Link>
+      ),
+    }),
     column("wall", { numeric: 10, cell: (s) => usd(s.wallStPrice) ?? none("no price") }),
     column("net", { numeric: 10, cell: (s) => usd(s.netPricePerShare) ?? none("no price") }),
     column("spread", {
@@ -109,6 +119,7 @@ export function Dislocations() {
           <Loading what="spreads" rows={10} />
         )}
       </Window>
+      {panel}
     </main>
   );
 }

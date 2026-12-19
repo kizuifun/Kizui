@@ -6,6 +6,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button, DataRows } from "./components.tsx";
 import { Copy } from "./Copy.tsx";
 import { shortAddress } from "./figures.ts";
+import { TokenLogo } from "./Logo.tsx";
 import { MailIcon } from "./Mark.tsx";
 import { explorerAddress, GOOGLE_ICON, PRIVY_APP_ID } from "./site.ts";
 import { askPrivy, connect, disconnect, openWallet, switchChain, useHolding, useWallet, PRIVY, type Connection, type HoldingState, type WalletState } from "./wallet.ts";
@@ -141,6 +142,13 @@ function ChooseWallet({ found, asking, privy }: Pick<WalletState, "found" | "ask
   );
 }
 
+const Held = ({ token, text }: { token: "ETH" | "USDG"; text: string }) => (
+  <span className="with-logo">
+    <TokenLogo token={token} />
+    {text}
+  </span>
+);
+
 function Connected({ connection }: { connection: Connection }) {
   const usdg = useHolding(robinhoodChain.usdg);
   const eth = useHolding(null);
@@ -159,8 +167,8 @@ function Connected({ connection }: { connection: Connection }) {
         <>
           <DataRows
             rows={[
-              ["USDG, to buy with", holdingText(usdg, "USDG", 2)],
-              ["ETH, for gas", holdingText(eth, "ETH", 6)],
+              ["USDG, to buy with", <Held key="usdg" token="USDG" text={holdingText(usdg, "USDG", 2)} />],
+              ["ETH, for gas", <Held key="eth" token="ETH" text={holdingText(eth, "ETH", 6)} />],
             ]}
           />
           <p className="note">To add funds, send USDG and a little ETH to this address on Robinhood Chain, chain 4663. Sent on another network, they will not show here.</p>

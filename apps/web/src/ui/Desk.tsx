@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AsOf } from "./AsOf.tsx";
 import { Choice, Failed, Field, Loading, Select } from "./components.tsx";
 import { useRouteQuote, useSpreads, type RouteRequest } from "./data.ts";
+import { PriceChart } from "./PriceChart.tsx";
 import { PoolTable, RouterCall, RouteVerdict } from "./Route.tsx";
 import { Execute, TradeProgress, useTrade } from "./Trade.tsx";
 import { Window } from "./Window.tsx";
@@ -86,6 +87,7 @@ export function Desk({ asked }: { asked: string | null }) {
           />
           <Field label="Slippage in basis points" figures value={slippage} onChange={(e) => setSlippage(e.target.value.trim())} hint="50 is half a percent" {...(badSlippage && { error: badSlippage })} />
         </form>
+        {symbol !== null && <PriceChart key={symbol} symbol={symbol} />}
         <TradeProgress progress={trade.progress} onClear={trade.clear} />
 
         {symbol === null && spreads.error ? (

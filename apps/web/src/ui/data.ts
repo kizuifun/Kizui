@@ -29,3 +29,7 @@ export interface RouteRequest {
 }
 export const useRouteQuote = (request: RouteRequest | null) =>
   useApi<RouteQuote>(request && `/api/route-quote?${new URLSearchParams({ ...request })}`, REFRESH_MS);
+
+/** Whether a token only shares its ticker with another. The API prices the deepest of them and no other. */
+export const isCopy = (stock: { symbol: string; token: string; wallStPrice?: string | null }, { stocks, unquoted }: Spreads): boolean =>
+  (stock.wallStPrice ?? null) === null && [...stocks, ...unquoted].some((s) => s.symbol === stock.symbol && s.token !== stock.token);

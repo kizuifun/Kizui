@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DataRows, Failed, Loading, VerdictBadge } from "./components.tsx";
-import type { Spreads, Stock } from "./data.ts";
+import { isCopy, type Spreads, type Stock } from "./data.ts";
 import { amount, bps, count, feeTier, usd } from "./figures.ts";
+import { StockLogo } from "./Logo.tsx";
 import { Num } from "./motion.tsx";
+import { PriceChart } from "./PriceChart.tsx";
 import type { useApi } from "./useApi.ts";
 import { FILTERS, NOTHING, VERDICTS, type Filter } from "./verdict.ts";
 import { Window } from "./Window.tsx";
@@ -44,7 +46,7 @@ export function Board({ spreads: { data, error, retry } }: { spreads: ReturnType
               <ul>
                 {listed.map((s) => (
                   <li key={s.token}>
-                    <Row stock={s} chosen={s === stock} onChoose={() => setChosen(s.token)} />
+                    <Row stock={s} copy={isCopy(s, data)} chosen={s === stock} onChoose={() => setChosen(s.token)} />
                   </li>
                 ))}
               </ul>
@@ -69,10 +71,13 @@ export function Board({ spreads: { data, error, retry } }: { spreads: ReturnType
   );
 }
 
-function Row({ stock, chosen, onChoose }: { stock: Stock; chosen: boolean; onChoose: () => void }) {
+function Row({ stock, copy, chosen, onChoose }: { stock: Stock; copy: boolean; chosen: boolean; onChoose: () => void }) {
   return (
     <button type="button" aria-pressed={chosen} onClick={onChoose}>
-      <strong>{stock.symbol}</strong>
+      <span className="with-logo">
+        <StockLogo symbol={stock.symbol} copy={copy} />
+        <strong>{stock.symbol}</strong>
+      </span>
       {stock.netSpreadBps === null ? (
         none("no spread")
       ) : (
@@ -89,9 +94,10 @@ function Reader({ stock, size }: { stock: Stock; size: Spreads["usdSize"] }) {
   return (
     <>
       <div className="board-head">
-        <h3>{stock.symbol}</h3>
+        <h3>Price</h3>
         <VerdictBadge verdict={stock.verdict} />
       </div>
+      <PriceChart key={stock.symbol} symbol={stock.symbol} />
       <p className="panel">{VERDICTS[stock.verdict].sentence}</p>
       <DataRows
         rows={[

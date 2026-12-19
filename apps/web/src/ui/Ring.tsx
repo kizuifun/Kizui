@@ -2,11 +2,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { VerdictBadge } from "./components.tsx";
-import type { Spreads } from "./data.ts";
+import { isCopy, type Spreads } from "./data.ts";
 import { bps } from "./figures.ts";
 import { sleep, useReducedMotion, wake } from "./frame.ts";
 import { Num } from "./motion.tsx";
-import { RoutePanel } from "./RoutePanel.tsx";
+import { StockLogo } from "./Logo.tsx";
+import { useRoutePanel } from "./RoutePanel.tsx";
 import { cardTransform, clearestAngle, fibonacciSphere, HEADLINE_DEPTH, radiusFor } from "./sphere.ts";
 
 const TITLE = "Every stock, right now";
@@ -110,13 +111,13 @@ export function Ring({ spreads }: { spreads: Spreads | null }) {
   const aimedFor = useRef(0);
   const [radius, setRadius] = useState(0);
   const [front, setFront] = useState(0);
-  const [open, setOpen] = useState<{ readonly symbol: string; readonly from: DOMRect } | null>(null);
+  const { opens, panel } = useRoutePanel();
 
   // By name, so that a refresh that reorders the spreads does not move a card.
   const cards = useMemo(() => {
     if (!spreads) return [];
-    const quoted = spreads.stocks.map((s) => ({ symbol: s.symbol, token: s.token as string, quote: s }));
-    const unquoted = spreads.unquoted.map((s) => ({ symbol: s.symbol, token: s.token as string, quote: null }));
+    const quoted = spreads.stocks.map((s) => ({ symbol: s.symbol, token: s.token as string, copy: isCopy(s, spreads), quote: s }));
+    const unquoted = spreads.unquoted.map((s) => ({ symbol: s.symbol, token: s.token as string, copy: isCopy(s, spreads), quote: null }));
     return [...quoted, ...unquoted].sort((a, b) => (a.symbol + a.token < b.symbol + b.token ? -1 : 1));
   }, [spreads]);
   const places = useMemo(() => fibonacciSphere(cards.length), [cards.length]);
@@ -257,7 +258,7 @@ export function Ring({ spreads }: { spreads: Spreads | null }) {
       >
         <div id="world" ref={world}>
           <div id="orb" ref={orb} role="group" aria-label="Every stock. The arrow keys move between them.">
-            {cards.map(({ symbol, token, quote }, i) => (
+            {cards.map(({ symbol, token, copy, quote }, i) => (
               <button
                 key={token}
                 type="button"
@@ -267,11 +268,14 @@ export function Ring({ spreads }: { spreads: Spreads | null }) {
                   // The end of a drag is not a click. A key press (detail 0) always is one.
                   if (dragged.current && e.detail > 0) return;
                   setFront(i);
-                  setOpen({ symbol, from: e.currentTarget.getBoundingClientRect() });
+                  opens(symbol)(e);
                 }}
               >
                 <span className="face">
-                  <span className="ticker">{symbol}</span>
+                  <span className="with-logo">
+                    <StockLogo symbol={symbol} copy={copy} />
+                    <span className="ticker">{symbol}</span>
+                  </span>
                   {quote?.netSpreadBps != null ? (
                     <Num value={BigInt(quote.netSpreadBps)} text={bps(quote.netSpreadBps)!} better="down" width={12} />
                   ) : (
@@ -287,7 +291,7 @@ export function Ring({ spreads }: { spreads: Spreads | null }) {
           </h2>
         </div>
       </div>
-      {open && <RoutePanel symbol={open.symbol} from={open.from} onClose={() => setOpen(null)} />}
+      {panel}
     </>
   );
 }

@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button, VerdictBadge } from "./components.tsx";
-import type { Stock } from "./data.ts";
+import { isCopy, type Spreads, type Stock } from "./data.ts";
 import { bps } from "./figures.ts";
 import { useReducedMotion } from "./frame.ts";
+import { StockLogo } from "./Logo.tsx";
 import { Num } from "./motion.tsx";
+import { useRoutePanel } from "./RoutePanel.tsx";
 
 const EVERY_MS = 2_400;
 /** As many as are ever in view. They repeat after the last, so that the strip can run on into the first. */
 const IN_VIEW = 4;
 
-function Item({ stock, repeat = false }: { stock: Stock; repeat?: boolean }) {
+function Item({ stock, copy, opens, repeat = false }: { stock: Stock; copy: boolean; opens: ReturnType<typeof useRoutePanel>["opens"]; repeat?: boolean }) {
   return (
     <li aria-hidden={repeat || undefined}>
-      <Link href={`/desk?symbol=${encodeURIComponent(stock.symbol)}`} tabIndex={repeat ? -1 : undefined}>
-        <span className="ticker">{stock.symbol}</span>
+      <Link href={`/desk?symbol=${encodeURIComponent(stock.symbol)}`} tabIndex={repeat ? -1 : undefined} onClick={opens(stock.symbol)}>
+        <span className="with-logo">
+          <StockLogo symbol={stock.symbol} copy={copy} />
+          <span className="ticker">{stock.symbol}</span>
+        </span>
         {stock.netSpreadBps === null ? (
           <span className="dim">no spread</span>
         ) : (
@@ -29,7 +34,9 @@ function Item({ stock, repeat = false }: { stock: Stock; repeat?: boolean }) {
 }
 
 /** Every stock, one step at a time. With reduced motion it stands still and is scrolled by hand. */
-export function Tape({ stocks }: { stocks: readonly Stock[] }) {
+export function Tape({ spreads }: { spreads: Spreads }) {
+  const { stocks } = spreads;
+  const { opens, panel } = useRoutePanel();
   const reduced = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
@@ -45,11 +52,12 @@ export function Tape({ stocks }: { stocks: readonly Stock[] }) {
     return () => clearInterval(timer);
   }, [running]);
 
-  const items = stocks.map((s) => <Item key={s.token} stock={s} />);
+  const items = stocks.map((s) => <Item key={s.token} stock={s} copy={isCopy(s, spreads)} opens={opens} />);
   if (byHand) {
     return (
       <div className="tape by-hand" tabIndex={0} role="region" aria-label="Every stock">
         <ul>{items}</ul>
+        {panel}
       </div>
     );
   }
@@ -72,13 +80,14 @@ export function Tape({ stocks }: { stocks: readonly Stock[] }) {
         >
           {items}
           {stocks.slice(0, IN_VIEW).map((s) => (
-            <Item key={`again ${s.token}`} stock={s} repeat />
+            <Item key={`again ${s.token}`} stock={s} copy={isCopy(s, spreads)} opens={opens} repeat />
           ))}
         </ul>
       </div>
       <div className="line">
         <Button onClick={() => setPaused(!paused)}>{paused ? "Run the tape" : "Pause the tape"}</Button>
       </div>
+      {panel}
     </>
   );
 }

@@ -6,6 +6,8 @@ import { AsOf } from "./AsOf.tsx";
 import { Button, Choice, DataRows, Empty, Failed, Loading, Select } from "./components.tsx";
 import { useChainStatus, useSpreads, type History } from "./data.ts";
 import { bps, count, usd } from "./figures.ts";
+import { StockLogo } from "./Logo.tsx";
+import { PriceLine } from "./PriceChart.tsx";
 import { REFRESH_MS } from "./site.ts";
 import { SpreadLine } from "./SpreadLine.tsx";
 import { useApi } from "./useApi.ts";
@@ -34,7 +36,10 @@ export function SpreadHistory({ symbol }: { symbol: string | null }) {
 
   return (
     <main className="page">
-      <h1>{symbol ? `${symbol} history` : "History"}</h1>
+      <h1 className={symbol ? "with-logo" : undefined}>
+        {symbol && <StockLogo symbol={symbol} />}
+        {symbol ? `${symbol} history` : "History"}
+      </h1>
       <p className="lead">How often a gap was really there. A snapshot is taken every five minutes, each one net of every cost.</p>
       <Window title={symbol ? `${symbol} history` : "History"}>
         <div className="controls">
@@ -76,6 +81,9 @@ function Series({ symbol, days, onWiden }: { symbol: string; days: Days; onWiden
     const total = count(summary.snapshots);
     return (
       <div className="stack">
+        <h2 className="chart-title">Price per share</h2>
+        <PriceLine history={data} onRetry={retry} />
+        <h2 className="chart-title">Net spread</h2>
         <SpreadLine history={data} />
         <DataRows
           rows={[

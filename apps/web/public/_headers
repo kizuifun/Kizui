@@ -9,3 +9,7 @@
   Cache-Control: public, max-age=86400
 /wallets/*
   Cache-Control: public, max-age=86400
+/stocks/*
+  Cache-Control: public, max-age=86400
+/tokens/*
+  Cache-Control: public, max-age=86400

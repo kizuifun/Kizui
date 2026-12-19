@@ -1,16 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { AsOf } from "./AsOf.tsx";
 import { Button, Failed, Loading } from "./components.tsx";
 import { useRouteQuote } from "./data.ts";
 import { useReducedMotion } from "./frame.ts";
+import { PriceChart } from "./PriceChart.tsx";
 import { PoolTable, RouteVerdict } from "./Route.tsx";
 
 const GROW_MS = 480;
 
-/** One stock's routes, growing out of the card that was chosen. */
+/** For links to the desk: a plain click or Enter opens the stock's panel here instead. Any other click stays a link. */
+export function useRoutePanel() {
+  const [open, setOpen] = useState<{ readonly symbol: string; readonly from: DOMRect } | null>(null);
+  const opens = (symbol: string) => (e: MouseEvent<HTMLElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    setOpen({ symbol, from: e.currentTarget.getBoundingClientRect() });
+  };
+  return { opens, panel: open && <RoutePanel symbol={open.symbol} from={open.from} onClose={() => setOpen(null)} /> };
+}
+
+/** One stock's price and routes, growing out of whatever was chosen. */
 export function RoutePanel({ symbol, from, onClose }: { symbol: string; from: DOMRect; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const reduced = useReducedMotion();
@@ -35,15 +47,16 @@ export function RoutePanel({ symbol, from, onClose }: { symbol: string; from: DO
     <dialog
       ref={dialog}
       className="lightbox"
-      aria-label={`Routes for ${symbol}`}
+      aria-label={`Price and routes of ${symbol}`}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
     >
       <div className="plate">
         <div className="lightbox-head">
-          <h2>{symbol}</h2>
+          <h2>Price and routes</h2>
           <Button onClick={() => dialog.current?.close()}>Close</Button>
         </div>
+        <PriceChart symbol={symbol} />
         {quote.data ? (
           <>
             <RouteVerdict quote={quote.data} />

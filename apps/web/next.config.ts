@@ -19,9 +19,9 @@ const nextConfig: NextConfig = {
   async headers() {
     const cache = (source: string, value: string) => ({ source, headers: [{ key: "Cache-Control", value }] });
     return [
-      cache("/((?!_next/static/|fonts/|logo|favicon).*)", NO_STORE),
+      cache("/((?!_next/static/|fonts/|wallets/|stocks/|tokens/|logo|favicon).*)", NO_STORE),
       cache("/fonts/:path*", FOREVER),
-      cache("/(logo.*|favicon.*)", ONE_DAY),
+      cache("/(logo.*|favicon.*|wallets/.*|stocks/.*|tokens/.*)", ONE_DAY),
     ];
   },
 };

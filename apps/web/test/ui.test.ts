@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { falloff, FAMILIES, GAP, lineRange, lineSpan, type Box } from "../src/ui/geometry.ts";
-import type { History } from "../src/ui/data.ts";
+import { isCopy, type History, type Spreads } from "../src/ui/data.ts";
 import { apart, LOOP, sizeOf, turnOf } from "../src/ui/dots.ts";
 import { amount, bps, feeTier, gasUsd, usd } from "../src/ui/figures.ts";
-import { pointsOf, scaleOf, unbroken } from "../src/ui/line.ts";
+import { pathOf, pointsOf, priceScaleOf, pricesOf, scaleOf, unbroken } from "../src/ui/line.ts";
+import { LOGOS } from "../src/ui/logos.ts";
 import { fibonacciSphere, project, radiusFor } from "../src/ui/sphere.ts";
 import { decimalsOf } from "../src/ui/Trade.tsx";
 import { VERDICTS } from "../src/ui/verdict.ts";
@@ -134,6 +135,47 @@ describe("history line", () => {
       expect(y(0)).toBeGreaterThan(0);
       expect(y(0)).toBeLessThan(100);
     }
+  });
+});
+
+describe("the price line", () => {
+  const reading = (minutes: number, chain: string | null, wall: string | null) =>
+    ({ takenAt: new Date(Date.UTC(2026, 0, 5, 15, minutes)).toISOString(), netPricePerShare: chain, wallStPrice: wall }) as History["readings"][number];
+
+  it("keeps the API's own text and leaves out a reading with no price at all", () => {
+    const points = pricesOf({ readings: [reading(0, "10.123456789012345678", "10"), reading(5, null, null), reading(10, null, "11")] });
+    expect(points.map((p) => [p.chain.text, p.wall.text])).toEqual([
+      ["10.123456789012345678", "10"],
+      [null, "11"],
+    ]);
+  });
+
+  it("runs from the lowest price to the highest, and has no scale without a price", () => {
+    const scale = priceScaleOf(pricesOf({ readings: [reading(0, "10", "12"), reading(5, "9", null)] }))!;
+    expect([scale.highest.text, scale.lowest.text]).toEqual(["12", "9"]);
+    expect(scale.y(12)).toBeLessThan(scale.y(9));
+    expect(priceScaleOf([])).toBeNull();
+  });
+
+  it("breaks where a price is missing instead of drawing through it", () => {
+    const points = pricesOf({ readings: [reading(0, "1", "1"), reading(5, "1", "1"), reading(10, null, "1"), reading(15, "1", "1"), reading(20, "1", "1")] });
+    const path = pathOf(points, (p) => p.chain.value, (p) => p.t, (v) => v);
+    expect(path.match(/M/g)).toHaveLength(2);
+  });
+});
+
+describe("logos", () => {
+  it("has a file for every ticker listed, and lists every file", () => {
+    const files = readdirSync(new URL("../public/stocks", import.meta.url)).map((f) => f.replace(".webp", ""));
+    expect(files.sort()).toEqual([...LOGOS].sort());
+  });
+
+  it("are kept from a token that only shares a ticker", () => {
+    const real = { symbol: "AAPL", token: "0x1", wallStPrice: "1" };
+    const copy = { symbol: "AAPL", token: "0x2", wallStPrice: null };
+    const alone = { symbol: "TSLA", token: "0x3", wallStPrice: null };
+    const spreads = { stocks: [real, copy, alone], unquoted: [] } as unknown as Spreads;
+    expect([real, copy, alone].map((s) => isCopy(s, spreads))).toEqual([false, true, false]);
   });
 });
 

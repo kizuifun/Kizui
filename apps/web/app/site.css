@@ -166,6 +166,7 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 .plot { position: relative; height: 300px; border-bottom: 1px solid var(--line); touch-action: pan-y; cursor: crosshair; }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plot path { fill: none; vector-effect: non-scaling-stroke; }
+.plot .wall { stroke: var(--ink-faint); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .plot .zero { stroke: var(--ink-dim); stroke-width: 1; }
 .plot .spread { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
 .plot .hair { stroke: var(--ink-faint); stroke-width: 1; }
@@ -175,6 +176,24 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 .chart .x { display: flex; justify-content: space-between; font-size: 11px; }
 .chart .x span:only-child { margin: 0 auto; }
 .chart > p { font-size: 13px; }
+/* The key carries the look of its line, so that the two can be told apart without colour. */
+.key::before { content: ""; display: inline-block; width: 18px; margin-right: 8px; border-top: 2px solid var(--accent); vertical-align: middle; }
+.key.wall::before { border-top: 2px dashed var(--ink-faint); }
+.price-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.price-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
+.price-head .ticker { font-size: 24px; }
+.price-head .stock-logo { --logo: 40px; }
+.price-head legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.price-chart .plot { height: 220px; }
+.controls + .price-chart { margin-block: var(--s-3); }
+h2.chart-title { font-size: 24px; }
+
+.with-logo { display: inline-flex; align-items: center; gap: .5em; min-width: 0; max-width: 100%; }
+.stock-logo { --logo: 24px; display: inline-grid; place-items: center; flex: none; width: var(--logo); height: var(--logo); overflow: hidden; border: 1px solid var(--line); border-radius: 24%; background: var(--panel-2); color: var(--forest); font: 600 calc(var(--logo) / 2)/1 var(--ui); letter-spacing: 0; }
+.stock-logo img { display: block; width: 100%; height: 100%; }
+.table .with-logo { vertical-align: middle; }
+h1.with-logo { display: flex; justify-content: center; gap: .3em; }
+h1 .stock-logo { --logo: clamp(36px, 6vw, 60px); }
 .as-table .plain { margin-top: var(--s-2); max-width: 420px; }
 
 /* ------------------------------------------------------- docs, security */
@@ -319,6 +338,8 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 /* Only the writing is hidden from behind. The fill stays, so a far card is a blank plate and not mirror writing. */
 .face { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 3px; padding: 0 8px; overflow: hidden; backface-visibility: hidden; }
 .ticker { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 17px/1.1 var(--display); letter-spacing: -.02em; }
+.face .with-logo { gap: 5px; }
+.face .stock-logo { --logo: 20px; }
 .face .num { justify-items: start; min-width: 0; font-size: 11px; line-height: 1.2; }
 .face .verdict { height: auto; padding: 0; gap: 4px; border: 0; background: none; font-size: 10px; }
 .face .verdict .sign { font-size: 11px; }
@@ -333,6 +354,7 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
 .tape a { display: grid; justify-items: start; gap: var(--s-1); padding: var(--s-3); text-decoration: none; }
 .tape a:hover, .tape a:focus-visible { background: var(--panel); }
 .tape a:focus-visible { outline-offset: -4px; }
+.tape .stock-logo { --logo: 32px; }
 .tape .ticker { font-size: 26px; }
 .tape .num { justify-items: start; font-size: 18px; }
 .tape.by-hand { overflow-x: auto; }
@@ -396,6 +418,7 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
   :root { --hw: min(84vw, 360px); --edge: 16px; }
   .lightbox { width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
   .plot { height: 240px; }
+  .plot, .chart .x { margin-left: 64px; }
   #ring { height: 76svh; }
   .controls { grid-template-columns: minmax(0, 1fr); }
 }
@@ -410,7 +433,9 @@ summary { width: fit-content; cursor: pointer; font-size: 14px; }
   /* The sphere is small here and the cards nearly touch. Any larger and they bury the headline. */
   .card { --cw: 76px; --ch: 42px; }
   .face { gap: 1px; padding: 0 4px; }
-  .face .ticker { font-size: 14px; line-height: 1; }
+  .face .ticker { font-size: 13px; line-height: 1; }
+  .face .with-logo { gap: 3px; }
+  .face .stock-logo { --logo: 14px; }
   .face .num { font-size: 10px; line-height: 1.1; }
   .face .verdict { gap: 2px; font-size: 8px; }
   .face .verdict .sign { font-size: 9px; }

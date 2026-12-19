@@ -69,7 +69,7 @@ export function Landing() {
         <section id="ring" aria-label="Every stock, right now">
           <Ring spreads={data} />
           <div className="ring-note">
-            <p>{data ? "Drag to turn it. Choose a stock to see its routes." : error ? error.message : "Reading every pool."}</p>
+            <p>{data ? "Drag to turn it. Choose a stock to see its chart and routes." : error ? error.message : "Reading every pool."}</p>
           </div>
         </section>
 
@@ -94,7 +94,7 @@ export function Landing() {
                   <dd>{gasUsd(data.medianSwapGasUsd) ?? "Unavailable"}</dd>
                 </div>
               </dl>
-              <Tape stocks={data.stocks} />
+              <Tape spreads={data} />
               <p className="dim">Each spread is for buying {usd(data.usdSize)} of the stock.</p>
               <AsOf from={spreads} />
             </>
