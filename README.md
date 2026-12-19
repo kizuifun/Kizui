@@ -1,122 +1,303 @@
-# Kizui
+<p align="center">
+  <a href="https://kizui.fun"><img src="apps/web/public/favicon.svg" width="104" alt="The Kizui mark"></a>
+</p>
 
-Kizui is a router for tokenized stocks on Robinhood Chain (chain id 4663).
-This repository holds its Foundry contracts project, a TypeScript SDK, and a
-Next.js web app deployed to Cloudflare Workers.
+<h1 align="center">Kizui</h1>
 
-## Repo layout
+<p align="center"><strong>The gap, after fees.</strong></p>
+
+<p align="center">
+  What tokenized stocks on Robinhood Chain really cost against Wall Street,<br>
+  after the pool fee, price impact and gas.
+</p>
+
+<p align="center">
+  <a href="https://kizui.fun">Website</a> ·
+  <a href="https://kizui.fun/docs">Docs</a> ·
+  <a href="https://kizui.fun/mcp">MCP</a> ·
+  <a href="https://robinhoodchain.blockscout.com/address/0xC8c4E049408F8d5dba48d48D6A8752C4eD6dc0B8">Contract</a> ·
+  <a href="https://x.com/Kizui_fun">X</a>
+</p>
+
+---
+
+The same stock can have two prices: one in a Uniswap pool on
+[Robinhood Chain](https://robinhoodchain.blockscout.com) (chain id 4663), and one
+on Wall Street. Kizui reads both, takes off every cost of trading, and shows what
+is left. Often that is negative, and then it says so.
+
+This repository holds all of it: an immutable router contract, a TypeScript SDK, a
+website with a JSON API, and an endpoint for agents.
+
+## Contents
+
+- [How a figure is made](#how-a-figure-is-made)
+- [The router](#the-router)
+- [The API](#the-api)
+- [For agents](#for-agents)
+- [The SDK](#the-sdk)
+- [How it fits together](#how-it-fits-together)
+- [Run it yourself](#run-it-yourself)
+- [Checks](#checks)
+- [Deploy](#deploy)
+- [What to know before you rely on it](#what-to-know-before-you-rely-on-it)
+
+## How a figure is made
+
+1. **Find the stocks.** None is listed by hand. Kizui searches the chain for Uniswap
+   V3 pools against USDG and WETH, and keeps the tokens that implement `uiMultiplier`
+   from ERC-8056. Only pools that hold at least 5000 dollars are traded.
+2. **Turn tokens into shares.** One token is not always one share. It stands for
+   `uiMultiplier / 1e18` shares, read at the same block as the quote.
+3. **Quote the real size.** Each quote is a call to Uniswap's QuoterV2, so the pool
+   fee and the price impact are already inside it. Gas is added on top.
+4. **Compare.**
 
 ```
-contracts/      Foundry project (src, test, script, lib for submodules)
-packages/sdk/   @kizui/sdk, a plain TypeScript library built on viem
-apps/web/       @kizui/web, Next.js App Router app deployed with OpenNext
-apps/snapshotter/  @kizui/snapshotter, a cron Worker that stores a snapshot every five minutes
-migrations/     PostgreSQL migrations, applied in order
-scripts/        Node scripts and database check queries
-docs/           Documentation
+net price  = (size in USD + gas in USD) / shares received
+net spread = (net price - Wall Street) / Wall Street, in basis points
+round trip = USDG back - size - gas to buy - gas to sell
 ```
 
-`packages/sdk/src/chain.ts` is the only file that holds hardcoded addresses.
+| Verdict | What it means |
+| --- | --- |
+| **Profitable** | The net price is below Wall Street, and selling straight back ends above zero. |
+| **Marginal** | The net price is below Wall Street, but selling straight back loses money. |
+| **Not profitable** | The net price is not below Wall Street. |
+| **Unpriced** | There is no usable Wall Street price to compare with. |
 
-## Quickstart
+All of it is integer arithmetic on `bigint`, rounded against the trader. A value
+that could not be read is `null` and shown as missing. It is never shown as zero.
 
-Requires Node.js and npm. The contracts need Foundry.
+## The router
+
+[`KizuiRouter`](contracts/src/KizuiRouter.sol) is deployed on Robinhood Chain. The
+code on chain is the same as the build of this repository.
+
+| | |
+| --- | --- |
+| Address | [`0xC8c4E049408F8d5dba48d48D6A8752C4eD6dc0B8`](https://robinhoodchain.blockscout.com/address/0xC8c4E049408F8d5dba48d48D6A8752C4eD6dc0B8) |
+| Chain | Robinhood Chain, 4663 |
+| Compiler | Solidity 0.8.28, optimizer on with 200 runs, EVM version cancun |
+
+| Function | What it does |
+| --- | --- |
+| `buyStock` | Spends USDG on a stock. The stock goes to the caller. |
+| `sellStock` | Sells a stock for USDG. The USDG goes to the caller. |
+| `sweepDiscounts` | Buys up to five stocks at once. If one fails, all are undone. |
+| `createBuyDipOrder` | Holds USDG to buy a stock later, at a minimum output and until an expiry. |
+| `createSellRepegOrder` | Holds a stock to sell later, on the same terms. |
+| `fillSniperOrder` | Fills an open order. Anyone may call it; the output goes to the order's owner. |
+| `cancelSniperOrder` | Refunds an open order in full. Only its owner may call it, also after expiry. |
+
+What its code holds to:
+
+- There is no owner, no proxy, no pause switch, no protocol fee and no rescue function.
+- The only tokens it ever holds are those of open orders.
+- Every swap checks that its pool comes from the Uniswap V3 factory, checks a deadline
+  or an expiry, and checks what actually arrived against a minimum above zero.
+- The swap router's allowance is zero before and after every swap, and exactly the
+  amount being swapped during it.
+
+No outside audit of it has been published.
+
+## The API
+
+Read-only JSON at `https://kizui.fun`. No key is needed, and each address gets 60
+requests a minute.
+
+| Endpoint | Answers with | Parameters |
+| --- | --- | --- |
+| `GET /api/spreads` | Net figures for buying 2500 dollars of every stock, lowest net spread first | |
+| `GET /api/route-quote` | Every live pool for one stock at your size, best net price first | `symbol`, `usdSize` from 10 to 500000, `side` (`buy` or `sell`), `slippageBps` (50 if left out) |
+| `GET /api/history` | Stored snapshots of one stock | `symbol`, `days` from 1 to 30 (7 if left out) |
+| `GET /api/pools` | Every pool Kizui knows | |
+| `GET /api/chain-status` | The newest block, gas, the ETH price and the newest snapshot | |
+| `POST /api/mcp` | The same data as tools for agents | |
 
 ```sh
-npm install
-npm run typecheck
-npm run dev
+curl -sS "https://kizui.fun/api/route-quote?symbol=SPY&usdSize=2500&side=buy"
 ```
 
-Other root scripts:
+A good answer is `{ "ok": true, "data": …, "meta": … }`. `meta` says which block was
+read, which RPC answered, and where the Wall Street price came from and when it was
+set. Amounts are decimal strings, so no digit is lost.
 
-```sh
-npm run build      # next build
-npm run preview    # build with OpenNext and run locally in the Workers runtime
-npm run deploy     # build with OpenNext and deploy to Cloudflare
+A failure is `{ "ok": false, "error": { "code": …, "message": … } }`, with one of
+`BAD_SIZE`, `BAD_PARAM`, `UNKNOWN_SYMBOL`, `RATE_LIMITED`, `RPC_UNAVAILABLE`,
+`EQUITY_UNAVAILABLE` or `INTERNAL`.
+
+## For agents
+
+`https://kizui.fun/api/mcp` speaks JSON-RPC 2.0 over HTTP. It only reads: no tool
+signs, sends or takes a key.
+
+| Tool | What it answers |
+| --- | --- |
+| `get_stock_spreads` | Which stocks are cheaper or dearer than Wall Street right now, net of every cost |
+| `compare_stock_routes` | Which pool is best for one stock at one size, with the router call for it |
+| `get_spread_history` | How the spread of one stock has moved |
+
+Many clients take a configuration like this:
+
+```json
+{
+  "mcpServers": {
+    "kizui": { "type": "http", "url": "https://kizui.fun/api/mcp" }
+  }
+}
 ```
 
-Generate Cloudflare binding types for the web app:
+Or by hand:
 
 ```sh
-npm run cf-typegen --workspace @kizui/web
-```
-
-Contracts:
-
-```sh
-cd contracts
-forge build
-```
-
-## Database
-
-Postgres keeps the history of every snapshot. Apply the migrations with
-`DATABASE_URL` set in the shell:
-
-```sh
-export DATABASE_URL='postgresql://...'        # PowerShell: $env:DATABASE_URL = 'postgresql://...'
-npm run migrate
-```
-
-Each file in `migrations/` runs once, in its own transaction. Running the
-command again applies nothing.
-
-Then fill the `pools` table once. The first run searches the whole chain and
-takes about ten minutes; later runs take seconds. It always uses the public RPC:
-
-```sh
-npm run discover
-```
-
-The snapshot worker looks for new pools too, if its RPC allows `eth_getLogs`
-over 1,000 blocks or more. If not, it keeps to the pools it knows and says so in
-its log. Run `npm run discover` now and then to add new ones.
-
-The app reaches Postgres through the Hyperdrive binding `DB`. Local development
-needs the connection string in this variable:
-
-```sh
-export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB='postgresql://...'
-```
-
-Set it in the shell, not in `.dev.vars`: Cloudflare reads it from the
-environment to keep connection strings out of source control. The URL must
-contain a password, even for a local database that ignores it.
-
-`scripts/check-db.sql` holds consistency queries to paste into the Neon SQL
-editor.
-
-## API
-
-Read-only JSON under `/api`: `chain-status`, `spreads`, `route-quote`, `history`
-and `pools`. No key is needed; anonymous callers get 60 requests a minute.
-
-`/api/mcp` offers the same data to agents as JSON-RPC 2.0 tools:
-`get_stock_spreads`, `compare_stock_routes` and `get_spread_history`.
-
-```sh
-curl -sS -X POST localhost:3000/api/mcp -H "Content-Type: application/json" \
+curl -sS -X POST https://kizui.fun/api/mcp -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-## Pages
+## The SDK
 
-`/`, `/desk`, `/dislocations`, `/history/[symbol]`, `/mcp`, `/docs`,
-`/security` and `/about`. Every figure on them comes from the API above; no page computes a
-price. `/styleguide` shows the components they are built from.
+[`packages/sdk`](packages/sdk) finds the stocks, reads the pools and makes the
+quotes. It is built on [viem](https://viem.sh). It is not published to npm; the
+other packages here use it as the workspace `@kizui/sdk`.
 
-Two values are set by hand when they exist: `robinhoodChain.kizuiRouter` in
-`packages/sdk/src/chain.ts`, once the router is deployed, and `REPO_URL` in
-`apps/web/src/ui/site.ts`, once the source is public. Until then the site says
-that they are missing.
+```ts
+import { createKizuiClient, formatFixed, readNetworkStatus, robinhoodChain } from "@kizui/sdk";
 
-## Secrets
+const client = createKizuiClient(); // the chain's public RPC, unless you pass rpcUrls
+const { blockNumber, ethUsdE18 } = await readNetworkStatus(client);
 
-Local secrets go in `apps/web/.dev.vars` and `apps/snapshotter/.dev.vars`,
-which are gitignored:
+console.log(blockNumber, formatFixed(ethUsdE18, 18, { maxFraction: 2 }));
+console.log(robinhoodChain.kizuiRouter);
+```
+
+[`chain.ts`](packages/sdk/src/chain.ts) is the only file in the repository that
+other code takes an address from.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  chain[("Robinhood Chain")] --> sdk["packages/sdk"]
+  sdk --> web["apps/web<br>pages, API, MCP"]
+  sdk --> snap["apps/snapshotter<br>every five minutes"]
+  ws["Wall Street prices"] --> web
+  ws --> snap
+  snap --> db[("Postgres")]
+  db --> web
+```
 
 ```
-RPC_URLS   comma-separated RPC URLs tried in order; the public RPC if unset,
-           which turns away requests from Cloudflare
+contracts/          KizuiRouter, its deploy script and its tests (Foundry)
+packages/sdk/       discovery, quotes and formatting (TypeScript, viem)
+apps/web/           the website, the API and the MCP endpoint (Next.js on Cloudflare Workers)
+apps/snapshotter/   the Worker that stores a snapshot every five minutes
+migrations/         the PostgreSQL schema, applied in order
+scripts/            migrate, discover, and queries to check the database
 ```
+
+The pages are `/`, `/desk`, `/dislocations`, `/history`, `/mcp`, `/docs`, `/security`
+and `/about`. Every figure on them comes from the API; no page computes a price.
+`/styleguide` shows the components they are built from.
+
+Five-minute readings are kept for seven days. Older ones become one row an hour.
+
+## Run it yourself
+
+You need Node.js 22.19 or newer, npm and a PostgreSQL database. The contracts also
+need [Foundry](https://getfoundry.sh).
+
+**1. Get the code.** `npm run typecheck` also builds the SDK, which the rest needs.
+
+```sh
+git clone --recurse-submodules https://github.com/kizuifun/Kizui.git
+cd Kizui
+npm install
+npm run typecheck
+```
+
+**2. Fill the database.** The first `discover` searches the whole chain and takes
+about ten minutes. Later runs only look at new blocks.
+
+```sh
+export DATABASE_URL='postgresql://...'
+npm run migrate
+npm run discover
+```
+
+**3. Start the site** at `http://localhost:3000`.
+
+```sh
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB='postgresql://...'
+npm run dev
+```
+
+In PowerShell, write `$env:NAME = '...'` instead of `export NAME='...'`.
+
+`npm run dev` stops at once if that second variable is missing. Set it in the shell
+and not in `.dev.vars`, because Cloudflare reads it from the environment. The URL must
+contain a password, even for a local database that ignores it.
+
+**Secrets** go in `apps/web/.dev.vars` and `apps/snapshotter/.dev.vars`, which are
+gitignored. There is one, and it is optional locally: `RPC_URLS`, a comma-separated
+list of RPC URLs tried in order. Without it the public RPC is used.
+
+## Checks
+
+```sh
+npm run typecheck
+npm run lint
+npm test --workspaces --if-present
+npm run build
+```
+
+The contract tests run against a copy of the live chain, so they need a connection:
+
+```sh
+cd contracts
+forge test
+```
+
+Searching the live chain is left out of `npm test`, because it takes minutes. Set
+`KIZUI_LIVE_RPC=1` to include it.
+
+## Deploy
+
+Both Workers run on Cloudflare and reach Postgres through a Hyperdrive binding named
+`DB`. To run your own, change the Hyperdrive id and the domain in
+[`apps/web/wrangler.jsonc`](apps/web/wrangler.jsonc), and the id in
+[`apps/snapshotter/wrangler.jsonc`](apps/snapshotter/wrangler.jsonc).
+
+```sh
+npm run deploy                                    # the website
+npm run deploy --workspace @kizui/snapshotter     # the snapshots
+```
+
+Each Worker needs `RPC_URLS` as a secret, since the public RPC turns away requests
+from Cloudflare. Run `npx wrangler secret put RPC_URLS` in both folders.
+
+If your RPC does not allow `eth_getLogs` over 1,000 blocks or more, the snapshot
+Worker keeps to the pools it knows and says so in its log. Run `npm run discover` now
+and then to add new ones.
+
+The router has no upgrade path, so a change to it means a new deployment. Its
+[deploy script](contracts/script/DeployKizuiRouter.s.sol) reads its four addresses
+from the environment and only simulates unless you add `--broadcast`. Afterwards, put
+the new address in [`chain.ts`](packages/sdk/src/chain.ts).
+
+## What to know before you rely on it
+
+- **Nothing here is financial advice.** A figure is a reading of one block and can be
+  out of date by the next.
+- **The site does not trade.** It connects to no wallet and never asks for a key, a
+  signature or an approval.
+- **Wall Street prices come from an outside provider** and can be late. During the
+  regular session a price older than 15 minutes is not used.
+- **A dollar of USDG is counted as one US dollar.**
+- **USDG and WETH can be upgraded** by their own operators. Kizui has no say in that.
+- **A listed token behaves like a tokenized stock.** Kizui does not check who issued
+  it, so check the address before you buy.
+
+## License
+
+[MIT](LICENSE)
