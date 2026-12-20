@@ -2,7 +2,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
-import { CONTRACTS, explorerAddress } from "../apps/web/public/js/site.js";
+import { CONTRACTS, explorerAddress, TOKEN_ADDRESS } from "../apps/web/public/js/site.js";
 
 /*
  * Puts apps/web/dist together: the pages with their partials written in, the
@@ -47,6 +47,16 @@ const contracts = CONTRACTS.map(
 </div>`,
 ).join("\n");
 
+/** The site's own token, shown under the header on every page so it can't be mistaken for another one. */
+const tokenAddress = `<span class="ca">
+  <span class="ca-label">CA</span>
+  <a href="${explorerAddress(TOKEN_ADDRESS)}"><code>${TOKEN_ADDRESS}</code></a>
+  <button type="button" class="copy icon" aria-live="polite" aria-label="Copy the KIZUI contract address" data-copy="${TOKEN_ADDRESS}">
+    <svg class="i-copy" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 2a2 2 0 0 0-2 2v2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2h2a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H9Zm10 2v12h-2V8a2 2 0 0 0-2-2H9V4h10ZM5 8h10v12H5V8Z" /></svg>
+    <svg class="i-check" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 20.6 7.4 19.2 6Z" /></svg>
+  </button>
+</span>`;
+
 /**
  * Writes the partials into a page, as deep as they go, at the place and depth they are named.
  * @param {string} text
@@ -54,8 +64,8 @@ const contracts = CONTRACTS.map(
  * @returns {string}
  */
 function fillIn(text, partials) {
-  return text.replace(/^([ \t]*)(.*?)<!-- (?:include ([\w-]+\.html)|contracts) -->/gm, (_, indent, before, name) => {
-    const part = name === undefined ? contracts : partials.get(name);
+  return text.replace(/^([ \t]*)(.*?)<!-- (?:include ([\w-]+\.html)|(contracts)|(token-address)) -->/gm, (_, indent, before, name, isContracts, isToken) => {
+    const part = name !== undefined ? partials.get(name) : isContracts !== undefined ? contracts : tokenAddress;
     if (part === undefined) throw new Error(`there is no partial ${name}`);
     return `${indent}${before}${fillIn(part.trimEnd(), partials).replaceAll("\n", `\n${indent}`)}`;
   });

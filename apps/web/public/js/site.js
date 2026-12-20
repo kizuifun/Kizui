@@ -9,6 +9,9 @@ export const PRIVY_APP_ID = "cmxu4350b00890hkzx42jr6nf";
 
 export const GOOGLE_ICON = "/wallets/google.png";
 
+/** The KIZUI token's own contract address, shown on every page so it can't be mistaken for another token. */
+export const TOKEN_ADDRESS = "0x1db23bbdd024e66079ec44f23e5c43010968417f";
+
 /** @param {string} address */
 export const explorerAddress = (address) => `${robinhoodChain.explorerUrl}/address/${address}`;
 

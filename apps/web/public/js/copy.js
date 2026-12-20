@@ -8,8 +8,11 @@ const SAY = { idle: "Copy", done: "Copied", failed: "Select and copy" };
  * @param {string} what
  */
 async function copy(button, text, what) {
+  // An icon button keeps its icon: the state goes on the element instead of replacing its content.
+  const icon = button.classList.contains("icon");
   const say = (state) => {
-    button.textContent = SAY[state];
+    if (icon) button.dataset.state = state;
+    else button.textContent = SAY[state];
     button.setAttribute("aria-label", `${SAY[state]} ${what}`);
   };
   try {
